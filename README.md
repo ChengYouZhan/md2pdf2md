@@ -14,6 +14,11 @@
 ## Features
 
 - **100% Client-Side & Privacy-First**: Runs entirely inside Chrome / Edge. Your Markdown files never leave your machine.
+- **Bidirectional WYSIWYG Editing (Preview ↔ Markdown)**:
+  - Click directly on headings, paragraphs, blockquotes, list items, or checkboxes in the preview to edit and sync back to Markdown in real time.
+  - **Interactive Table Editor**: Edit cells inline, navigate with `Tab`/`Enter`, add/remove rows & columns, and switch column alignment (even for tables split across pages).
+  - **Interactive Code Blocks**: Switch language syntax highlighting or double-click to edit raw code inline.
+  - **Block Controls & Insert Menu**: Hover any block to insert new blocks (headings, tables, code blocks, checklists, quotes, page breaks), reorder, duplicate, or delete — with full `Ctrl+Z` / `Ctrl+Y` Undo/Redo support.
 - **True WYSIWYG Pagination**: Live preview splits content into exact physical pages (`A4` / `Letter` / `A5`, Portrait / Landscape) with headers, footers, page numbers, and watermarks matching the exported PDF 1:1.
 - **Customizable Vector Watermarks**:
   - Styles: Tiled diagonal repeat, centered large text, bottom-right stamp, or disabled.

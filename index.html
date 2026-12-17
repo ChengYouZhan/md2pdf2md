@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MD2PDF — Offline Markdown to Watermarked PDF</title>
+<title>MD2PDF — Offline WYSIWYG Markdown to Watermarked PDF</title>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css" id="hljs-theme">
@@ -155,7 +155,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 12px;
+    gap: 8px 10px;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
     z-index: 40;
     flex-shrink: 0;
@@ -235,14 +235,14 @@
   .actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     margin-left: auto;
   }
 
   .btn {
     border: none;
     border-radius: 6px;
-    padding: 6px 12px;
+    padding: 6px 11px;
     font-size: 12.5px;
     font-weight: 600;
     font-family: inherit;
@@ -250,18 +250,32 @@
     transition: background 0.15s ease;
   }
 
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
   .btn-secondary {
     background: #334155;
     color: #f8fafc;
   }
 
-  .btn-secondary:hover {
+  .btn-secondary:hover:not(:disabled) {
     background: #475569;
   }
 
   .btn-secondary.active {
     background: #1d4ed8;
     color: #ffffff;
+  }
+
+  .btn-edit-on {
+    background: #059669;
+    color: #ffffff;
+  }
+
+  .btn-edit-on:hover {
+    background: #047857;
   }
 
   .btn-primary {
@@ -337,7 +351,7 @@
     z-index: 32;
   }
 
-  /* Mobile only (<= 768px): float drawer & stack editor/preview */
+  /* Mobile only (<= 768px) */
   @media (max-width: 768px) {
     .settings-drawer {
       position: absolute;
@@ -496,7 +510,7 @@
   .workspace {
     flex: 1;
     display: grid;
-    grid-template-columns: 42% 58%;
+    grid-template-columns: 40% 60%;
     min-width: 0;
     min-height: 0;
   }
@@ -550,6 +564,7 @@
   }
 
   .preview-pane {
+    position: relative;
     overflow: auto;
     padding: 20px;
     background: var(--app-bg);
@@ -600,6 +615,7 @@
     font-size: 8.5pt;
     color: var(--doc-hf-text);
     flex-shrink: 0;
+    user-select: none;
   }
 
   .page-header {
@@ -620,33 +636,233 @@
     border-top: 1px solid var(--doc-hf-border);
   }
 
-  .hf-left {
-    text-align: left;
-  }
-
-  .hf-center {
-    text-align: center;
-  }
-
-  .hf-right {
-    text-align: right;
-  }
+  .hf-left { text-align: left; }
+  .hf-center { text-align: center; }
+  .hf-right { text-align: right; }
 
   .page-body {
     position: relative;
-    z-index: 1;
+    z-index: 2;
     flex: 1;
     min-height: 0;
     overflow: hidden;
   }
 
-  /* Hidden measurement sandbox with exact same typography & width */
   .measure-sandbox {
     position: fixed;
     left: -99999px;
     top: 0;
     visibility: hidden;
     pointer-events: none;
+  }
+
+  /* ===== Interactive WYSIWYG Controls ===== */
+  .edit-enabled [data-block-idx] {
+    position: relative;
+    border-radius: 4px;
+    transition: outline-color 0.12s ease, background-color 0.12s ease;
+  }
+
+  .edit-enabled [data-block-idx]:hover {
+    outline: 1px dashed rgba(37, 99, 235, 0.45);
+    outline-offset: 2px;
+  }
+
+  .edit-enabled [contenteditable="true"]:focus {
+    outline: 2px solid rgba(37, 99, 235, 0.65);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  .edit-enabled td[contenteditable="true"]:focus,
+  .edit-enabled th[contenteditable="true"]:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: -2px;
+    background: rgba(37, 99, 235, 0.06);
+  }
+
+  /* Floating Block Action Bar (hover/active) */
+  .floating-bar {
+    position: fixed;
+    z-index: 80;
+    display: none;
+    align-items: center;
+    gap: 3px;
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 3px 5px;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28);
+    font-size: 11.5px;
+    font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+  }
+
+  .floating-bar.visible {
+    display: inline-flex;
+  }
+
+  .floating-bar button,
+  .floating-bar select {
+    border: none;
+    background: transparent;
+    color: #e2e8f0;
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-family: inherit;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+
+  .floating-bar select {
+    background: #1e293b;
+    border: 1px solid #334155;
+    padding: 2px 5px;
+  }
+
+  .floating-bar button:hover {
+    background: #334155;
+    color: #ffffff;
+  }
+
+  .floating-bar button.danger:hover {
+    background: #dc2626;
+    color: #ffffff;
+  }
+
+  .floating-bar button.active-pill {
+    background: #2563eb;
+    color: #ffffff;
+  }
+
+  .floating-bar .sep {
+    width: 1px;
+    height: 14px;
+    background: #334155;
+    margin: 0 2px;
+  }
+
+  /* Popover Insert Block Menu */
+  .insert-menu {
+    position: fixed;
+    z-index: 90;
+    display: none;
+    flex-direction: column;
+    width: 210px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+    padding: 5px;
+    font-size: 12.5px;
+  }
+
+  .insert-menu.visible {
+    display: flex;
+  }
+
+  .insert-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    color: #1e293b;
+    padding: 6px 9px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .insert-menu button:hover {
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+
+  .insert-menu .icon {
+    width: 22px;
+    text-align: center;
+    font-weight: 700;
+    color: #64748b;
+  }
+
+  /* Bottom "+ 新增區塊" button on preview */
+  .bottom-add-btn {
+    margin-top: 2px;
+    padding: 7px 16px;
+    border-radius: 999px;
+    border: 1px dashed #64748b;
+    background: rgba(255, 255, 255, 0.85);
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .bottom-add-btn:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+  }
+
+  /* Code block inline textarea editor */
+  .code-editor-wrap {
+    border: 2px solid #2563eb;
+    border-radius: 6px;
+    background: var(--doc-pre-bg);
+    padding: 8px;
+    margin: 6px 0 10px 0;
+  }
+
+  .code-editor-wrap textarea {
+    width: 100%;
+    min-height: 70px;
+    border: none;
+    outline: none;
+    resize: vertical;
+    background: transparent;
+    color: var(--doc-code-text);
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: 0.88em;
+    line-height: 1.5;
+  }
+
+  .code-editor-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .code-editor-footer button {
+    border: none;
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+    font-family: inherit;
+    cursor: pointer;
+    background: #2563eb;
+    color: #ffffff;
+  }
+
+  /* Manual pagebreak visual indicator on screen */
+  .manual-pagebreak-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 4px 10px;
+    margin: 4px 0;
+    border: 1px dashed #94a3b8;
+    border-radius: 4px;
+    font-size: 11px;
+    color: #64748b;
+    background: rgba(148, 163, 184, 0.12);
+    user-select: none;
   }
 
   /* ===== Rendered Markdown Typography ===== */
@@ -668,6 +884,7 @@
     padding: 10px 14px;
     margin: 0 0 14px 0;
     font-size: 0.92em;
+    user-select: none;
   }
 
   .doc-toc-title {
@@ -797,7 +1014,6 @@
     display: block;
   }
 
-  /* Make diff additions & deletions pop nicely */
   .md-body .hljs-addition {
     display: inline-block;
     width: 100%;
@@ -831,6 +1047,7 @@
     margin-right: 6px;
     vertical-align: middle;
     accent-color: var(--doc-accent);
+    cursor: pointer;
   }
 
   .md-body del,
@@ -864,7 +1081,7 @@
     display: flex;
   }
 
-  /* ===== Print / PDF Export: 1:1 exact match with paginated preview ===== */
+  /* ===== Print / PDF Export: 100% Clean Output ===== */
   @media print {
     body {
       background: var(--doc-bg) !important;
@@ -879,8 +1096,17 @@
     .drawer-backdrop,
     .editor-pane,
     .drop-overlay,
-    .measure-sandbox {
+    .measure-sandbox,
+    .floating-bar,
+    .insert-menu,
+    .bottom-add-btn,
+    .manual-pagebreak-badge {
       display: none !important;
+    }
+
+    .edit-enabled [data-block-idx],
+    .edit-enabled [contenteditable="true"] {
+      outline: none !important;
     }
 
     .main-container,
@@ -923,7 +1149,7 @@
 <div class="toolbar">
   <div class="brand">
     <span>MD2PDF</span>
-    <span class="badge">Offline Web App</span>
+    <span class="badge">Offline WYSIWYG</span>
   </div>
 
   <div class="view-switch" id="view-switch">
@@ -947,6 +1173,9 @@
 
   <div class="actions">
     <input id="file-picker" type="file" accept=".md,.markdown,.txt" hidden>
+    <button class="btn btn-secondary" id="btn-undo" title="復原 (Ctrl+Z)" disabled>↶</button>
+    <button class="btn btn-secondary" id="btn-redo" title="重做 (Ctrl+Y)" disabled>↷</button>
+    <button class="btn btn-edit-on" id="btn-edit-mode" title="開啟或關閉預覽區直接互動編輯">✏️ 互動編輯：開</button>
     <button class="btn btn-secondary active" id="btn-settings">⚙ 設定</button>
     <button class="btn btn-secondary" id="btn-open">開啟 .md</button>
     <button class="btn btn-primary" id="btn-export">匯出 PDF</button>
@@ -1111,7 +1340,7 @@
         <input id="s-hljs" type="checkbox" checked>
       </label>
       <div class="hint-vars">
-        手動換頁：在 Markdown 中插入 <code>&lt;!-- pagebreak --&gt;</code>
+        互動提示：預覽中可直接點擊文字、表格儲存格與核取方塊修改；移至區塊上方可增刪、移動、切換標題／表格行列／程式碼語言。
       </div>
     </div>
 
@@ -1123,16 +1352,38 @@
   <div class="workspace" id="workspace">
     <div class="editor-pane">
       <div class="pane-header">
-        <span id="file-label">Markdown 編輯區（支援直接拖曳 .md 檔案）</span>
+        <span id="file-label">Markdown 編輯區（支援雙向同步與拖曳 .md）</span>
         <span id="word-count">0 字</span>
       </div>
       <textarea id="md-input" spellcheck="false"></textarea>
     </div>
 
-    <div class="preview-pane" id="preview-pane">
+    <div class="preview-pane edit-enabled" id="preview-pane">
       <div class="pages-stage" id="pages-stage"></div>
     </div>
   </div>
+</div>
+
+<!-- Floating Interactive Toolbars (screen-only, hidden in @media print) -->
+<div class="floating-bar" id="block-bar"></div>
+<div class="floating-bar" id="inline-bar">
+  <button type="button" data-fmt="bold" title="粗體"><b>B</b></button>
+  <button type="button" data-fmt="italic" title="斜體"><i>I</i></button>
+  <button type="button" data-fmt="strike" title="刪除線"><s>S</s></button>
+  <button type="button" data-fmt="code" title="行內程式碼">&lt;/&gt;</button>
+  <button type="button" data-fmt="link" title="超連結">🔗</button>
+</div>
+<div class="insert-menu" id="insert-menu">
+  <button type="button" data-insert="h1"><span class="icon">H1</span>大標題</button>
+  <button type="button" data-insert="h2"><span class="icon">H2</span>中標題</button>
+  <button type="button" data-insert="h3"><span class="icon">H3</span>小標題</button>
+  <button type="button" data-insert="p"><span class="icon">¶</span>段落文字</button>
+  <button type="button" data-insert="table"><span class="icon">▦</span>表格（3 × 3）</button>
+  <button type="button" data-insert="code"><span class="icon">&lt;/&gt;</span>程式碼區塊</button>
+  <button type="button" data-insert="checklist"><span class="icon">☑</span>待辦清單</button>
+  <button type="button" data-insert="quote"><span class="icon">❝</span>引用區塊</button>
+  <button type="button" data-insert="hr"><span class="icon">―</span>分隔線</button>
+  <button type="button" data-insert="pagebreak"><span class="icon">⤓</span>手動換頁</button>
 </div>
 
 <div class="measure-sandbox" id="measure-sandbox"></div>
@@ -1181,9 +1432,27 @@
     A5: { w: "148mm", h: "210mm" },
   };
 
-  const SAMPLE_MD = `# MD2PDF Markdown 元件展示範例
+  const CODE_LANGS = [
+    "plaintext", "bash", "python", "javascript", "typescript",
+    "json", "diff", "c", "cpp", "html", "css", "sql", "yaml", "markdown",
+  ];
 
-> **為什麼選擇 MD2PDF？** 100% 本機瀏覽器離線運算，所見即所得自動分頁、頁首頁尾與滿版浮水印完全對應 PDF 輸出。
+  const INSERT_TEMPLATES = {
+    h1: "# 新大標題\n",
+    h2: "## 新中標題\n",
+    h3: "### 新小標題\n",
+    p: "請在此輸入內文文字。\n",
+    table: "| 欄位 1 | 欄位 2 | 欄位 3 |\n| :--- | :---: | :--- |\n| 內容 A | 內容 B | 內容 C |\n| 內容 D | 內容 E | 內容 F |\n",
+    code: "```bash\n# 在此輸入指令或程式碼\necho \"Hello MD2PDF\"\n```\n",
+    checklist: "- [ ] 待辦項目 1\n- [ ] 待辦項目 2\n",
+    quote: "> 請在此輸入引用或注意事項。\n",
+    hr: "---\n",
+    pagebreak: "<!-- pagebreak -->\n",
+  };
+
+  const SAMPLE_MD = `# MD2PDF 雙向互動式 Markdown 範例
+
+> **試試看直接點預覽畫面編輯！** 點擊任意文字、標題、表格儲存格或核取方塊即可修改並即時反哺回左側 Markdown；滑鼠移到區塊上可**新增區塊、加減表格行列、切換程式碼語言或上下移動**。
 
 \`\`\`diff
 - Upload confidential docs to a random online converter?
@@ -1194,59 +1463,40 @@
 
 ## 1. 文字樣式與行內元素
 
-這是一段普通內文，支援 **粗體（Bold）**、*斜體（Italic）*、***粗斜體***、~~刪除線（Strikethrough）~~，以及行內程式碼 \`npm run build\` 與超連結 [Markdown Guide](https://www.markdownguide.org/)。
+這是一段可直接點擊編輯的內文，支援 **粗體（Bold）**、*斜體（Italic）*、***粗斜體***、~~刪除線（Strikethrough）~~，以及行內程式碼 \`npm run build\` 與超連結 [Markdown Guide](https://www.markdownguide.org/)。反白文字還會彈出行內格式工具列！
 
-也支援常見的數學與單位符號轉換，例如：容量 $\\ge 2\\text{GB}$、溫度範圍 $-20^\\circ\\text{C} \\sim 70^\\circ\\text{C}$、誤差 $\\pm 0.5\\%$、尺寸 $1920 \\times 1080$。
+也支援常見的數學與單位符號保留：容量 $\\ge 2\\text{GB}$、溫度範圍 $-20^\\circ\\text{C} \\sim 70^\\circ\\text{C}$、誤差 $\\pm 0.5\\%$、尺寸 $1920 \\times 1080$。
 
 ---
 
-## 2. 表格排版（Table）
-
-支援左對齊、置中與右對齊，且置中短欄位會自動避免斷行：
+## 2. 互動式表格（點儲存格可改字、移入可加減行列）
 
 | 編號 | 元件名稱 | 狀態 | 說明 |
 | :---: | :--- | :---: | :--- |
 | 1 | 所見即所得分頁 | 支援 | 預覽與 PDF 匯出完全一致，含頁首、頁尾與頁碼 |
-| 2 | 核取方塊（Task List） | 支援 | 使用 \`- [x]\` 與 \`- [ ]\` 標記完成進度 |
-| 3 | 程式碼高亮（Code Block） | 支援 | 支援 Bash / Python / JSON / Diff，自動隨主題變色 |
-| 4 | 滿版浮水印（Watermark） | 支援 | 向量 SVG 渲染，每頁自動套用不失真 |
+| 2 | 互動表格編輯 | 支援 | 支援 \`Tab\` 切格、增刪行列與左／中／右對齊 |
+| 3 | 程式碼高亮 | 支援 | 滑鼠移入程式碼可切換語言或直接編輯內容 |
+| 4 | 滿版向量浮水印 | 支援 | SVG 渲染，每頁自動套用不失真 |
 
 ---
 
-## 3. 清單與核取方塊（Lists & Checklist）
+## 3. 清單與互動核取方塊（可直接勾選）
 
-### 待辦清單（Task List）
-- [x] 撰寫專案規格書與測試項目
+- [x] 點擊左側核取方塊，觀察左側 Markdown 的 \`[x]\` 即時同步
 - [x] 調整佈景主題、頁首頁尾與滿版斜角浮水印
-- [ ] 開啟「自動產生目錄（TOC）」預覽目錄區塊
+- [ ] 點擊預覽下方「+ 新增區塊」插入新表格或程式碼區塊
 - [ ] 點擊右上角「匯出 PDF」→ 勾選「背景圖形」完成輸出
-
-### 巢狀清單（Nested List）
-1. 準備階段
-   * 確認需求規格與驗收標準
-   * 準備測試環境與腳本
-2. 執行與驗證
-   * 記錄測試數據與 Log
-   * 匯出帶浮水印的正式報告 PDF
 
 <!-- pagebreak -->
 
-## 4. 程式碼區塊（Code Blocks）
+## 4. 程式碼區塊（移入右上角可切換語言／編輯）
 
-### Diff 變更對照
-\`\`\`diff
-- const mode = "upload-to-cloud";
-+ const mode = "100%-local-offline";
-\`\`\`
-
-### Shell 指令範例
 \`\`\`bash
 # 檢查版本並執行測試
 python --version
 ./run_tests.sh --verbose --output ./report.log
 \`\`\`
 
-### Python 範例
 \`\`\`python
 def summarize(scores: list[float]) -> dict[str, float]:
     """計算平均與最大值"""
@@ -1258,16 +1508,11 @@ def summarize(scores: list[float]) -> dict[str, float]:
 print(summarize([92.5, 88.0, 96.5]))
 \`\`\`
 
-### JSON 範例
 \`\`\`json
 {
   "tool": "MD2PDF",
-  "theme": "tech-blue",
-  "watermark": {
-    "text": "INTERNAL USE ONLY",
-    "style": "tiled",
-    "opacity": 0.10
-  }
+  "mode": "WYSIWYG-Bidirectional",
+  "watermark": "INTERNAL USE ONLY"
 }
 \`\`\`
 
@@ -1275,7 +1520,7 @@ print(summarize([92.5, 88.0, 96.5]))
 
 ## 5. 引用區塊與刪除標題
 
-> **提示：** 可在 Markdown 中任何位置加入 \`<!-- pagebreak -->\` 強制換頁，或在左側調整紙張大小、邊距與頁首頁尾變數（\`{title}\`、\`{date}\`、\`{page}\`、\`{pages}\`、\`{watermark}\`）。
+> **提示：** 可使用 \`Ctrl+Z\` / \`Ctrl+Y\`（或頂部 ↶ / ↷ 按鈕）復原與重做預覽中的編輯操作。
 
 ~~### 已停用章節範例（支援整行標題刪除線）~~
 `;
@@ -1291,17 +1536,67 @@ print(summarize([92.5, 88.0, 96.5]))
   const workspace = el("workspace");
   const settingsDrawer = el("settings-drawer");
   const btnSettings = el("btn-settings");
+  const btnEditMode = el("btn-edit-mode");
+  const btnUndo = el("btn-undo");
+  const btnRedo = el("btn-redo");
   const filePicker = el("file-picker");
   const fileLabel = el("file-label");
   const wordCount = el("word-count");
   const pageCountBadge = el("page-count-badge");
   const dropOverlay = el("drop-overlay");
+  const blockBar = el("block-bar");
+  const inlineBar = el("inline-bar");
+  const insertMenu = el("insert-menu");
 
   let settings = loadSettings();
+  let editMode = true;
   let currentFileName = "";
+  let tokens = []; // Block-indexed token array from marked.lexer
   let renderTimer = null;
+  let syncTimer = null;
+  let isComposing = false;
+  let activeBlockIdx = null;
+  let activeTableCell = null; // { blockIdx, rowIndex, colIndex }
+  let insertAfterIdx = null; // token index to insert after (-1 = append at end)
+  let hideBarTimer = null;
+
+  // Undo / Redo snapshot stack
+  const history = { stack: [], index: -1, max: 100 };
 
   marked.setOptions({ gfm: true, breaks: false });
+
+  function pushHistory(mdText) {
+    if (history.index >= 0 && history.stack[history.index] === mdText) return;
+    history.stack = history.stack.slice(0, history.index + 1);
+    history.stack.push(mdText);
+    if (history.stack.length > history.max) {
+      history.stack.shift();
+    } else {
+      history.index++;
+    }
+    updateUndoRedoButtons();
+  }
+
+  function updateUndoRedoButtons() {
+    btnUndo.disabled = history.index <= 0;
+    btnRedo.disabled = history.index >= history.stack.length - 1;
+  }
+
+  function doUndo() {
+    if (history.index <= 0) return;
+    history.index--;
+    mdInput.value = history.stack[history.index];
+    updateUndoRedoButtons();
+    paginateAndRender();
+  }
+
+  function doRedo() {
+    if (history.index >= history.stack.length - 1) return;
+    history.index++;
+    mdInput.value = history.stack[history.index];
+    updateUndoRedoButtons();
+    paginateAndRender();
+  }
 
   function loadSettings() {
     try {
@@ -1394,7 +1689,6 @@ print(summarize([92.5, 88.0, 96.5]))
       hljsThemeLink.href = hljsCss;
     }
 
-    // Zero browser page margin so our exact paginated .pdf-page prints 1:1 with preview
     dynamicPageStyle.textContent = `
       @page {
         size: ${settings.paper} ${settings.orient};
@@ -1487,15 +1781,15 @@ print(summarize([92.5, 88.0, 96.5]))
       .replace(/\\circ/g, "°");
   }
 
-  function preprocessMarkdown(raw) {
-    let text = raw.replace(/^~~(#{1,6})\s+(.*?)~~\s*$/gm, "$1 ~~$2~~");
-    // Convert <!-- pagebreak --> into a marker div
-    text = text.replace(/<!--\s*pagebreak\s*-->/gi, '\n<div class="manual-pagebreak"></div>\n');
-    const parts = text.split(/(```[\s\S]*?```)/g);
-    for (let i = 0; i < parts.length; i += 2) {
-      parts[i] = parts[i].replace(/\$([^$\n]+?)\$/g, (_, expr) => formatSimpleMath(expr));
+  function preprocessBlockForRender(rawBlock) {
+    let text = rawBlock.replace(/^~~(#{1,6})\s+(.*?)~~\s*$/gm, "$1 ~~$2~~");
+    if (!text.trim().startsWith("```")) {
+      text = text.replace(/\$([^$\n]+?)\$/g, (full, expr) => {
+        const safeRaw = escapeXml(full);
+        return `<span class="math-expr" data-raw-math="${safeRaw}">${escapeXml(formatSimpleMath(expr))}</span>`;
+      });
     }
-    return parts.join("");
+    return text;
   }
 
   function resolveVars(template, ctx) {
@@ -1518,12 +1812,11 @@ print(summarize([92.5, 88.0, 96.5]))
 
     const bar = document.createElement("div");
     bar.className = `page-${kind}${settings.hfLine ? " has-divider" : ""}`;
-    const slots = [
+    for (const [cls, val] of [
       ["hf-left", resolveVars(l, ctx)],
       ["hf-center", resolveVars(c, ctx)],
       ["hf-right", resolveVars(r, ctx)],
-    ];
-    for (const [cls, val] of slots) {
+    ]) {
       const span = document.createElement("span");
       span.className = cls;
       span.textContent = val;
@@ -1548,7 +1841,6 @@ print(summarize([92.5, 88.0, 96.5]))
   }
 
   function measureContentHeight(container) {
-    // Compute actual height of children including margins
     const children = container.children;
     if (children.length === 0) return 0;
     const firstRect = children[0].getBoundingClientRect();
@@ -1557,16 +1849,173 @@ print(summarize([92.5, 88.0, 96.5]))
     return lastRect.bottom - firstRect.top + lastMarginBottom;
   }
 
+  // ===== Block-Indexed Serializer (DOM -> Markdown) =====
+  function serializeInline(node, inTableCell = false) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      let txt = node.nodeValue || "";
+      if (inTableCell) {
+        txt = txt.replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>");
+      }
+      return txt;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+
+    const tag = node.tagName;
+    if (tag === "INPUT") return "";
+    if (node.dataset && node.dataset.rawMath) {
+      return node.dataset.rawMath;
+    }
+    if (tag === "BR") return inTableCell ? "<br>" : "\n";
+
+    let inner = "";
+    for (const child of node.childNodes) {
+      inner += serializeInline(child, inTableCell);
+    }
+
+    if (tag === "STRONG" || tag === "B") return inner ? `**${inner}**` : "";
+    if (tag === "EM" || tag === "I") return inner ? `*${inner}*` : "";
+    if (tag === "DEL" || tag === "S") return inner ? `~~${inner}~~` : "";
+    if (tag === "CODE") return inner ? `\`${inner}\`` : "";
+    if (tag === "A") {
+      const href = node.getAttribute("href") || "";
+      return `[${inner}](${href})`;
+    }
+    return inner;
+  }
+
+  function serializeList(listEl, indent = "") {
+    const ordered = listEl.tagName === "OL";
+    const lines = [];
+    let num = 1;
+    for (const li of listEl.querySelectorAll(":scope > li")) {
+      const cb = li.querySelector(':scope > input[type="checkbox"]');
+      const prefix = ordered ? `${num++}. ` : cb ? `- [${cb.checked ? "x" : " "}] ` : "- ";
+      let textPart = "";
+      const subLists = [];
+      for (const child of li.childNodes) {
+        if (child.nodeType === Node.ELEMENT_NODE && (child.tagName === "UL" || child.tagName === "OL")) {
+          subLists.push(child);
+        } else if (child.nodeType === Node.ELEMENT_NODE && child.tagName === "P") {
+          textPart += serializeInline(child);
+        } else {
+          textPart += serializeInline(child);
+        }
+      }
+      lines.push(`${indent}${prefix}${textPart.trim()}`);
+      for (const sub of subLists) {
+        lines.push(serializeList(sub, indent + "  "));
+      }
+    }
+    return lines.join("\n");
+  }
+
+  function serializeTableFromBlockIdx(blockIdx) {
+    // Collect all chunks of this table across all pages
+    const tables = Array.from(pagesStage.querySelectorAll(`table[data-block-idx="${blockIdx}"]`));
+    if (tables.length === 0) return null;
+
+    const firstTheadRow = tables[0].querySelector("thead tr");
+    const headerCells = firstTheadRow ? Array.from(firstTheadRow.children) : [];
+    const colCount = headerCells.length;
+    if (colCount === 0) return null;
+
+    const aligns = headerCells.map((th) => {
+      const a = (th.getAttribute("align") || th.style.textAlign || "").toLowerCase();
+      if (a === "center") return ":---:";
+      if (a === "right") return "---:";
+      return ":---";
+    });
+
+    const headerLine = "| " + headerCells.map((c) => serializeInline(c, true).trim()).join(" | ") + " |";
+    const alignLine = "| " + aligns.join(" | ") + " |";
+
+    const rowMap = new Map();
+    for (const tbl of tables) {
+      const bodyRows = tbl.querySelectorAll("tbody tr");
+      for (const tr of bodyRows) {
+        const rIdx = Number(tr.dataset.rowIndex);
+        if (!rowMap.has(rIdx)) {
+          const cells = Array.from(tr.children).map((td) => serializeInline(td, true).trim());
+          while (cells.length < colCount) cells.push("");
+          rowMap.set(rIdx, "| " + cells.slice(0, colCount).join(" | ") + " |");
+        }
+      }
+    }
+
+    const sortedRows = Array.from(rowMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map((e) => e[1]);
+
+    return [headerLine, alignLine, ...sortedRows].join("\n") + "\n";
+  }
+
+  function serializeBlockElement(blockEl) {
+    const idx = Number(blockEl.dataset.blockIdx);
+    const origRaw = tokens[idx] ? tokens[idx].raw : "";
+    const trailingNl = origRaw.match(/\n+$/)?.[0] || "\n";
+    const tag = blockEl.tagName;
+
+    if (tag === "TABLE") {
+      const tblMd = serializeTableFromBlockIdx(idx);
+      return tblMd !== null ? tblMd.trimEnd() + trailingNl : origRaw;
+    }
+
+    if (/^H[1-6]$/.test(tag)) {
+      const level = Number(tag[1]);
+      const content = serializeInline(blockEl).trim();
+      return `${"#".repeat(level)} ${content}${trailingNl}`;
+    }
+
+    if (tag === "P") {
+      return `${serializeInline(blockEl).trim()}${trailingNl}`;
+    }
+
+    if (tag === "BLOCKQUOTE") {
+      const paragraphs = Array.from(blockEl.querySelectorAll(":scope > p"));
+      const text =
+        paragraphs.length > 0
+          ? paragraphs.map((p) => serializeInline(p).trim()).join("\n\n")
+          : serializeInline(blockEl).trim();
+      const quoted = text
+        .split("\n")
+        .map((line) => (line.trim() ? `> ${line}` : ">"))
+        .join("\n");
+      return `${quoted}${trailingNl}`;
+    }
+
+    if (tag === "UL" || tag === "OL") {
+      return `${serializeList(blockEl)}${trailingNl}`;
+    }
+
+    return origRaw;
+  }
+
+  function commitTokensToMarkdown(rerender = true) {
+    const nextMd = tokens.map((t) => t.raw).join("");
+    mdInput.value = nextMd;
+    wordCount.textContent = `${nextMd.replace(/\s+/g, "").length} 字`;
+    pushHistory(nextMd);
+    if (rerender) {
+      hideFloatingBars();
+      paginateAndRender();
+    }
+  }
+
+  function syncBlockWithoutRerender(blockEl) {
+    const idx = Number(blockEl.dataset.blockIdx);
+    if (Number.isNaN(idx) || !tokens[idx]) return;
+    tokens[idx].raw = serializeBlockElement(blockEl);
+    const nextMd = tokens.map((t) => t.raw).join("");
+    mdInput.value = nextMd;
+    wordCount.textContent = `${nextMd.replace(/\s+/g, "").length} 字`;
+  }
+
+  // ===== Render & Paginate =====
   function paginateAndRender() {
     const raw = mdInput.value;
     wordCount.textContent = `${raw.replace(/\s+/g, "").length} 字`;
 
-    // 1. Render full HTML inside hidden sandbox
-    const processed = preprocessMarkdown(raw);
-    const rawHtml = marked.parse(processed);
-    const cleanHtml = DOMPurify.sanitize(rawHtml, {
-      ADD_ATTR: ["disabled", "checked", "type", "class"],
-    });
+    tokens = marked.lexer(raw);
 
     measureSandbox.innerHTML = "";
     const probePage = document.createElement("div");
@@ -1581,38 +2030,76 @@ print(summarize([92.5, 88.0, 96.5]))
     if (probeFtr) probePage.appendChild(probeFtr);
     measureSandbox.appendChild(probePage);
 
-    // Available content height inside a single PDF page (px)
     const maxBodyHeight = probeBody.clientHeight - 2;
     const contentWidth = probeBody.clientWidth;
 
-    // Build source DOM with TOC & syntax highlighting
     const sourceHost = document.createElement("div");
     sourceHost.className = `md-body theme-${settings.theme}`;
     sourceHost.style.width = `${contentWidth}px`;
-    sourceHost.innerHTML = cleanHtml;
     measureSandbox.appendChild(sourceHost);
 
+    // Render each non-space token with data-block-idx
+    tokens.forEach((tok, idx) => {
+      if (tok.type === "space") return;
+
+      if (tok.type === "html" && /<!--\s*pagebreak\s*-->/i.test(tok.raw)) {
+        const pb = document.createElement("div");
+        pb.className = "manual-pagebreak";
+        pb.dataset.blockIdx = String(idx);
+        pb.dataset.blockType = "pagebreak";
+        sourceHost.appendChild(pb);
+        return;
+      }
+
+      const processed = preprocessBlockForRender(tok.raw);
+      const html = DOMPurify.sanitize(marked.parse(processed), {
+        ADD_ATTR: ["disabled", "checked", "type", "class", "data-raw-math", "align"],
+      });
+      const temp = document.createElement("div");
+      temp.innerHTML = html;
+      const renderedEl = temp.firstElementChild;
+      if (!renderedEl) return;
+
+      renderedEl.dataset.blockIdx = String(idx);
+      renderedEl.dataset.blockType = tok.type;
+
+      if (tok.type === "code") {
+        renderedEl.dataset.codeLang = tok.lang || "plaintext";
+      }
+
+      if (renderedEl.tagName === "TABLE") {
+        const rows = renderedEl.querySelectorAll("tbody > tr");
+        rows.forEach((tr, rIdx) => {
+          tr.dataset.rowIndex = String(rIdx);
+        });
+      }
+
+      sourceHost.appendChild(renderedEl);
+    });
+
+    // Style task lists & enable checkboxes when editMode is ON
     sourceHost.querySelectorAll('li > input[type="checkbox"]').forEach((cb) => {
-      cb.disabled = true;
+      cb.disabled = !editMode;
       cb.parentElement.classList.add("task-item");
     });
 
+    // Syntax highlighting
     if (settings.hljs && window.hljs) {
       sourceHost.querySelectorAll("pre code").forEach((block) => {
         hljs.highlightElement(block);
       });
     }
 
-    // Extract title for {title} variable
     const firstH1 = sourceHost.querySelector("h1");
     const docTitle = currentFileName || (firstH1 ? firstH1.textContent.trim() : "Document");
 
-    // Optional TOC
+    // Optional TOC (read-only generated block)
     if (settings.toc) {
       const headings = sourceHost.querySelectorAll("h2, h3");
       if (headings.length > 0) {
         const tocBox = document.createElement("div");
         tocBox.className = "doc-toc";
+        tocBox.dataset.generated = "true";
         const t = document.createElement("div");
         t.className = "doc-toc-title";
         t.textContent = "目錄";
@@ -1637,14 +2124,13 @@ print(summarize([92.5, 88.0, 96.5]))
       }
     }
 
-    // 2. Paginate blocks into discrete pages
+    // Paginate blocks
     const wmStyle = getWatermarkStyle();
     const pagesData = [];
     probeBody.innerHTML = "";
 
     function commitCurrentPage() {
-      const nodes = Array.from(probeBody.childNodes);
-      pagesData.push(nodes);
+      pagesData.push(Array.from(probeBody.childNodes));
       probeBody.innerHTML = "";
     }
 
@@ -1652,15 +2138,19 @@ print(summarize([92.5, 88.0, 96.5]))
     for (let i = 0; i < blocks.length; i++) {
       const node = blocks[i];
 
-      // Manual page break
       if (node.classList && node.classList.contains("manual-pagebreak")) {
-        if (probeBody.children.length > 0) {
-          commitCurrentPage();
+        if (editMode) {
+          const badge = document.createElement("div");
+          badge.className = "manual-pagebreak-badge";
+          badge.dataset.blockIdx = node.dataset.blockIdx;
+          badge.dataset.blockType = "pagebreak";
+          badge.innerHTML = "<span>─── 手動換頁（Page Break）───</span>";
+          probeBody.appendChild(badge);
         }
+        commitCurrentPage();
         continue;
       }
 
-      // Split oversized tables row-by-row if needed
       if (node.tagName === "TABLE") {
         probeBody.appendChild(node);
         if (measureContentHeight(probeBody) <= maxBodyHeight) {
@@ -1672,10 +2162,17 @@ print(summarize([92.5, 88.0, 96.5]))
         const tbody = node.querySelector("tbody") || node;
         const rows = Array.from(tbody.querySelectorAll(":scope > tr"));
 
-        let chunkTable = document.createElement("table");
-        if (thead) chunkTable.appendChild(thead.cloneNode(true));
-        let chunkBody = document.createElement("tbody");
-        chunkTable.appendChild(chunkBody);
+        function makeChunkTable() {
+          const t = document.createElement("table");
+          t.dataset.blockIdx = node.dataset.blockIdx;
+          t.dataset.blockType = "table";
+          if (thead) t.appendChild(thead.cloneNode(true));
+          const tb = document.createElement("tbody");
+          t.appendChild(tb);
+          return { t, tb };
+        }
+
+        let { t: chunkTable, tb: chunkBody } = makeChunkTable();
         probeBody.appendChild(chunkTable);
 
         for (const row of rows) {
@@ -1683,32 +2180,19 @@ print(summarize([92.5, 88.0, 96.5]))
           if (measureContentHeight(probeBody) > maxBodyHeight) {
             chunkBody.removeChild(row);
             if (chunkBody.children.length === 0) {
-              // Table doesn't even fit 1 row on current page -> move to new page
               probeBody.removeChild(chunkTable);
-              if (probeBody.children.length > 0) {
-                commitCurrentPage();
-              }
-              chunkTable = document.createElement("table");
-              if (thead) chunkTable.appendChild(thead.cloneNode(true));
-              chunkBody = document.createElement("tbody");
-              chunkTable.appendChild(chunkBody);
-              chunkBody.appendChild(row);
-              probeBody.appendChild(chunkTable);
+              if (probeBody.children.length > 0) commitCurrentPage();
             } else {
               commitCurrentPage();
-              chunkTable = document.createElement("table");
-              if (thead) chunkTable.appendChild(thead.cloneNode(true));
-              chunkBody = document.createElement("tbody");
-              chunkTable.appendChild(chunkBody);
-              chunkBody.appendChild(row);
-              probeBody.appendChild(chunkTable);
             }
+            ({ t: chunkTable, tb: chunkBody } = makeChunkTable());
+            chunkBody.appendChild(row);
+            probeBody.appendChild(chunkTable);
           }
         }
         continue;
       }
 
-      // Normal block element
       probeBody.appendChild(node);
       if (measureContentHeight(probeBody) > maxBodyHeight && probeBody.children.length > 1) {
         probeBody.removeChild(node);
@@ -1716,7 +2200,6 @@ print(summarize([92.5, 88.0, 96.5]))
         probeBody.appendChild(node);
       }
 
-      // Avoid orphan headings at the very bottom of a page
       if (/^H[1-4]$/.test(node.tagName) && i + 1 < blocks.length) {
         const nextPreview = blocks[i + 1].cloneNode(true);
         probeBody.appendChild(nextPreview);
@@ -1734,7 +2217,7 @@ print(summarize([92.5, 88.0, 96.5]))
       commitCurrentPage();
     }
 
-    // 3. Assemble final pages with real Header, Footer, Page Numbers & Watermark
+    // Assemble final pages
     const today = new Date().toISOString().slice(0, 10);
     const totalPages = pagesData.length;
     pagesStage.innerHTML = "";
@@ -1756,10 +2239,567 @@ print(summarize([92.5, 88.0, 96.5]))
       pagesStage.appendChild(page);
     });
 
+    if (editMode) {
+      attachEditableHandlers();
+      const addBottomBtn = document.createElement("button");
+      addBottomBtn.type = "button";
+      addBottomBtn.className = "bottom-add-btn";
+      addBottomBtn.textContent = "＋ 在文件末尾新增區塊（標題 / 表格 / 程式碼 / 清單）";
+      addBottomBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openInsertMenu(-1, addBottomBtn.getBoundingClientRect());
+      });
+      pagesStage.appendChild(addBottomBtn);
+    }
+
     pageCountBadge.textContent = `共 ${totalPages} 頁`;
     fitPreviewZoom();
   }
 
+  // ===== Interactive Editing Handlers =====
+  function attachEditableHandlers() {
+    const editableBlocks = pagesStage.querySelectorAll("[data-block-idx]");
+    editableBlocks.forEach((block) => {
+      const type = block.dataset.blockType;
+      const tag = block.tagName;
+
+      // Hover bar trigger
+      block.addEventListener("mouseenter", () => {
+        if (!editMode) return;
+        clearTimeout(hideBarTimer);
+        showBlockBarFor(block);
+      });
+      block.addEventListener("mouseleave", () => {
+        scheduleHideBlockBar();
+      });
+
+      // Editable text blocks (Headings, Paragraphs, Blockquotes, Lists)
+      if (/^H[1-6]$/.test(tag) || tag === "P" || tag === "BLOCKQUOTE" || tag === "UL" || tag === "OL") {
+        block.setAttribute("contenteditable", "true");
+        block.setAttribute("spellcheck", "false");
+
+        block.addEventListener("compositionstart", () => { isComposing = true; });
+        block.addEventListener("compositionend", () => {
+          isComposing = false;
+          syncBlockWithoutRerender(block);
+        });
+        block.addEventListener("input", () => {
+          if (isComposing) return;
+          clearTimeout(syncTimer);
+          syncTimer = setTimeout(() => syncBlockWithoutRerender(block), 120);
+        });
+        block.addEventListener("blur", () => {
+          clearTimeout(syncTimer);
+          const idx = Number(block.dataset.blockIdx);
+          if (!tokens[idx]) return;
+          const updated = serializeBlockElement(block);
+          if (updated !== tokens[idx].raw) {
+            tokens[idx].raw = updated;
+            commitTokensToMarkdown(true);
+          }
+        });
+
+        // Task list checkbox toggle
+        if (tag === "UL" || tag === "OL") {
+          block.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+            cb.addEventListener("change", () => {
+              const idx = Number(block.dataset.blockIdx);
+              if (!tokens[idx]) return;
+              tokens[idx].raw = serializeBlockElement(block);
+              commitTokensToMarkdown(true);
+            });
+          });
+        }
+      }
+
+      // Interactive Table cells
+      if (tag === "TABLE") {
+        const blockIdx = Number(block.dataset.blockIdx);
+        const allCells = block.querySelectorAll("th, td");
+        allCells.forEach((cell) => {
+          cell.setAttribute("contenteditable", "true");
+          cell.setAttribute("spellcheck", "false");
+
+          cell.addEventListener("focus", () => {
+            const tr = cell.parentElement;
+            const isHead = tr.parentElement.tagName === "THEAD";
+            activeTableCell = {
+              blockIdx,
+              rowIndex: isHead ? -1 : Number(tr.dataset.rowIndex),
+              colIndex: Array.from(tr.children).indexOf(cell),
+            };
+            showBlockBarFor(block);
+          });
+
+          cell.addEventListener("compositionstart", () => { isComposing = true; });
+          cell.addEventListener("compositionend", () => {
+            isComposing = false;
+            syncBlockWithoutRerender(block);
+          });
+          cell.addEventListener("input", () => {
+            if (isComposing) return;
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(() => syncBlockWithoutRerender(block), 120);
+          });
+
+          cell.addEventListener("keydown", (e) => {
+            if (e.key === "Tab") {
+              e.preventDefault();
+              const cells = Array.from(
+                pagesStage.querySelectorAll(`table[data-block-idx="${blockIdx}"] th, table[data-block-idx="${blockIdx}"] td`)
+              );
+              const cur = cells.indexOf(cell);
+              const next = e.shiftKey ? cur - 1 : cur + 1;
+              if (next >= 0 && next < cells.length) {
+                cells[next].focus();
+              } else if (!e.shiftKey && cur === cells.length - 1) {
+                // Auto-add a new row when tabbing past the last cell
+                modifyTable(blockIdx, "addRow");
+              }
+            } else if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              const tr = cell.parentElement;
+              const colIdx = Array.from(tr.children).indexOf(cell);
+              const nextTr = tr.nextElementSibling;
+              if (nextTr && nextTr.children[colIdx]) {
+                nextTr.children[colIdx].focus();
+              }
+            }
+          });
+
+          cell.addEventListener("blur", () => {
+            clearTimeout(syncTimer);
+            if (!tokens[blockIdx]) return;
+            const updated = serializeBlockElement(block);
+            if (updated !== tokens[blockIdx].raw) {
+              tokens[blockIdx].raw = updated;
+              // Delay re-pagination slightly so clicking another cell or toolbar works smoothly
+              setTimeout(() => {
+                const active = document.activeElement;
+                if (!active || !active.closest(`table[data-block-idx="${blockIdx}"]`)) {
+                  commitTokensToMarkdown(true);
+                }
+              }, 160);
+            }
+          });
+        });
+      }
+
+      // Interactive Code block (double-click to edit raw code)
+      if (type === "code" && tag === "PRE") {
+        block.style.cursor = "pointer";
+        block.title = "雙擊或點右上角「編輯」修改程式碼";
+        block.addEventListener("dblclick", () => openCodeBlockEditor(block));
+      }
+    });
+  }
+
+  // ===== Floating Block Action Bar =====
+  function showBlockBarFor(blockEl) {
+    const idx = Number(blockEl.dataset.blockIdx);
+    const type = blockEl.dataset.blockType;
+    const tag = blockEl.tagName;
+    activeBlockIdx = idx;
+
+    let html = "";
+
+    // Heading level pills
+    if (/^H[1-6]$/.test(tag)) {
+      const curLvl = Number(tag[1]);
+      for (const lvl of [1, 2, 3]) {
+        html += `<button type="button" data-act="heading" data-lvl="${lvl}" class="${curLvl === lvl ? "active-pill" : ""}">H${lvl}</button>`;
+      }
+      html += `<button type="button" data-act="to-p">P</button><span class="sep"></span>`;
+    }
+
+    // Table controls
+    if (tag === "TABLE") {
+      html += `
+        <button type="button" data-act="tbl-add-row" title="新增一列">＋列</button>
+        <button type="button" data-act="tbl-add-col" title="新增一欄">＋欄</button>
+        <button type="button" data-act="tbl-del-row" title="刪除目前列">－列</button>
+        <button type="button" data-act="tbl-del-col" title="刪除目前欄">－欄</button>
+        <span class="sep"></span>
+        <button type="button" data-act="tbl-align" data-align="left" title="左對齊">左</button>
+        <button type="button" data-act="tbl-align" data-align="center" title="置中">中</button>
+        <button type="button" data-act="tbl-align" data-align="right" title="右對齊">右</button>
+        <span class="sep"></span>
+      `;
+    }
+
+    // Code block language selector & edit button
+    if (type === "code" && tag === "PRE") {
+      const curLang = blockEl.dataset.codeLang || "plaintext";
+      const opts = CODE_LANGS.map(
+        (l) => `<option value="${l}" ${l === curLang ? "selected" : ""}>${l}</option>`
+      ).join("");
+      html += `
+        <select data-act="code-lang" title="切換程式語言">${opts}</select>
+        <button type="button" data-act="code-edit">編輯</button>
+        <span class="sep"></span>
+      `;
+    }
+
+    // Universal block actions: Insert below, Move Up, Move Down, Duplicate, Delete
+    html += `
+      <button type="button" data-act="insert-below" title="在下方新增區塊">＋</button>
+      <button type="button" data-act="move-up" title="上移">↑</button>
+      <button type="button" data-act="move-down" title="下移">↓</button>
+      <button type="button" data-act="duplicate" title="複製區塊">⧉</button>
+      <button type="button" data-act="delete" class="danger" title="刪除區塊">🗑</button>
+    `;
+
+    blockBar.innerHTML = html;
+    blockBar.classList.add("visible");
+
+    const rect = blockEl.getBoundingClientRect();
+    const barRect = blockBar.getBoundingClientRect();
+    const top = Math.max(54, rect.top - barRect.height - 4);
+    const left = Math.min(window.innerWidth - barRect.width - 12, Math.max(12, rect.right - barRect.width));
+    blockBar.style.top = `${top}px`;
+    blockBar.style.left = `${left}px`;
+  }
+
+  function scheduleHideBlockBar() {
+    clearTimeout(hideBarTimer);
+    hideBarTimer = setTimeout(() => {
+      if (!blockBar.matches(":hover")) {
+        blockBar.classList.remove("visible");
+      }
+    }, 240);
+  }
+
+  function hideFloatingBars() {
+    blockBar.classList.remove("visible");
+    inlineBar.classList.remove("visible");
+    insertMenu.classList.remove("visible");
+  }
+
+  blockBar.addEventListener("mouseenter", () => clearTimeout(hideBarTimer));
+  blockBar.addEventListener("mouseleave", scheduleHideBlockBar);
+
+  blockBar.addEventListener("change", (e) => {
+    const sel = e.target.closest('select[data-act="code-lang"]');
+    if (!sel || activeBlockIdx === null) return;
+    const tok = tokens[activeBlockIdx];
+    if (!tok || tok.type !== "code") return;
+    const newLang = sel.value === "plaintext" ? "" : sel.value;
+    const fence = tok.text.includes("```") ? "````" : "```";
+    const trailingNl = tok.raw.match(/\n+$/)?.[0] || "\n";
+    tok.raw = `${fence}${newLang}\n${tok.text}\n${fence}${trailingNl}`;
+    commitTokensToMarkdown(true);
+  });
+
+  blockBar.addEventListener("mousedown", (e) => {
+    // Keep focus on active table cell when clicking toolbar buttons
+    if (e.target.tagName !== "SELECT") {
+      e.preventDefault();
+    }
+  });
+
+  blockBar.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn || activeBlockIdx === null) return;
+    const act = btn.dataset.act;
+    const idx = activeBlockIdx;
+
+    if (act === "heading") {
+      const lvl = Number(btn.dataset.lvl);
+      const tok = tokens[idx];
+      if (!tok) return;
+      const body = tok.raw.replace(/^#{1,6}\s+/, "").trim();
+      const trailingNl = tok.raw.match(/\n+$/)?.[0] || "\n";
+      tok.raw = `${"#".repeat(lvl)} ${body}${trailingNl}`;
+      commitTokensToMarkdown(true);
+    } else if (act === "to-p") {
+      const tok = tokens[idx];
+      if (!tok) return;
+      const body = tok.raw.replace(/^#{1,6}\s+/, "").trim();
+      const trailingNl = tok.raw.match(/\n+$/)?.[0] || "\n";
+      tok.raw = `${body}${trailingNl}`;
+      commitTokensToMarkdown(true);
+    } else if (act === "tbl-add-row") {
+      modifyTable(idx, "addRow");
+    } else if (act === "tbl-add-col") {
+      modifyTable(idx, "addCol");
+    } else if (act === "tbl-del-row") {
+      modifyTable(idx, "delRow");
+    } else if (act === "tbl-del-col") {
+      modifyTable(idx, "delCol");
+    } else if (act === "tbl-align") {
+      modifyTable(idx, "align", btn.dataset.align);
+    } else if (act === "code-edit") {
+      const pre = pagesStage.querySelector(`pre[data-block-idx="${idx}"]`);
+      if (pre) openCodeBlockEditor(pre);
+    } else if (act === "insert-below") {
+      openInsertMenu(idx, btn.getBoundingClientRect());
+    } else if (act === "move-up") {
+      moveBlock(idx, -1);
+    } else if (act === "move-down") {
+      moveBlock(idx, 1);
+    } else if (act === "duplicate") {
+      duplicateBlock(idx);
+    } else if (act === "delete") {
+      deleteBlock(idx);
+    }
+  });
+
+  // ===== Table Structural Operations =====
+  function parseTableToken(idx) {
+    const tblMd = serializeTableFromBlockIdx(idx) || tokens[idx].raw;
+    const lines = tblMd.trim().split("\n").filter((l) => l.trim().startsWith("|"));
+    if (lines.length < 2) return null;
+    const splitRow = (line) =>
+      line
+        .trim()
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split(/(?<!\\)\|/)
+        .map((c) => c.trim());
+
+    const header = splitRow(lines[0]);
+    const aligns = splitRow(lines[1]);
+    const rows = lines.slice(2).map(splitRow);
+    return { header, aligns, rows };
+  }
+
+  function rebuildTableMarkdown({ header, aligns, rows }) {
+    const colCount = header.length;
+    const pad = (arr, fill = "") => {
+      const copy = arr.slice(0, colCount);
+      while (copy.length < colCount) copy.push(fill);
+      return copy;
+    };
+    const fmt = (arr) => "| " + arr.join(" | ") + " |";
+    const lines = [fmt(pad(header)), fmt(pad(aligns, ":---")), ...rows.map((r) => fmt(pad(r)))];
+    return lines.join("\n") + "\n";
+  }
+
+  function modifyTable(blockIdx, action, param) {
+    const data = parseTableToken(blockIdx);
+    if (!data) return;
+
+    const rIdx =
+      activeTableCell && activeTableCell.blockIdx === blockIdx
+        ? activeTableCell.rowIndex
+        : data.rows.length - 1;
+    const cIdx =
+      activeTableCell && activeTableCell.blockIdx === blockIdx
+        ? activeTableCell.colIndex
+        : data.header.length - 1;
+
+    if (action === "addRow") {
+      const insertAt = rIdx >= 0 ? rIdx + 1 : data.rows.length;
+      data.rows.splice(insertAt, 0, Array(data.header.length).fill(""));
+    } else if (action === "delRow") {
+      if (data.rows.length <= 1) return;
+      const target = rIdx >= 0 && rIdx < data.rows.length ? rIdx : data.rows.length - 1;
+      data.rows.splice(target, 1);
+    } else if (action === "addCol") {
+      const insertAt = cIdx >= 0 ? cIdx + 1 : data.header.length;
+      data.header.splice(insertAt, 0, `欄位 ${data.header.length + 1}`);
+      data.aligns.splice(insertAt, 0, ":---");
+      data.rows.forEach((r) => r.splice(insertAt, 0, ""));
+    } else if (action === "delCol") {
+      if (data.header.length <= 1) return;
+      const target = cIdx >= 0 && cIdx < data.header.length ? cIdx : data.header.length - 1;
+      data.header.splice(target, 1);
+      data.aligns.splice(target, 1);
+      data.rows.forEach((r) => r.splice(target, 1));
+    } else if (action === "align") {
+      const target = cIdx >= 0 && cIdx < data.aligns.length ? cIdx : 0;
+      data.aligns[target] = param === "center" ? ":---:" : param === "right" ? "---:" : ":---";
+    }
+
+    const trailingNl = tokens[blockIdx].raw.match(/\n+$/)?.[0] || "\n";
+    tokens[blockIdx].raw = rebuildTableMarkdown(data).trimEnd() + trailingNl;
+    commitTokensToMarkdown(true);
+  }
+
+  // ===== Code Block Inline Editor =====
+  function openCodeBlockEditor(preEl) {
+    const idx = Number(preEl.dataset.blockIdx);
+    const tok = tokens[idx];
+    if (!tok || tok.type !== "code") return;
+
+    hideFloatingBars();
+    const wrap = document.createElement("div");
+    wrap.className = "code-editor-wrap";
+
+    const ta = document.createElement("textarea");
+    ta.value = tok.text;
+    ta.rows = Math.max(3, Math.min(20, tok.text.split("\n").length + 1));
+    wrap.appendChild(ta);
+
+    const footer = document.createElement("div");
+    footer.className = "code-editor-footer";
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.textContent = "完成編輯";
+    footer.appendChild(doneBtn);
+    wrap.appendChild(footer);
+
+    const saveCode = () => {
+      const code = ta.value.replace(/\n+$/, "");
+      const lang = tok.lang || "";
+      const fence = code.includes("```") ? "````" : "```";
+      const trailingNl = tok.raw.match(/\n+$/)?.[0] || "\n";
+      tok.raw = `${fence}${lang}\n${code}\n${fence}${trailingNl}`;
+      commitTokensToMarkdown(true);
+    };
+
+    doneBtn.addEventListener("click", saveCode);
+    ta.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        saveCode();
+      }
+    });
+
+    preEl.replaceWith(wrap);
+    ta.focus();
+  }
+
+  // ===== Block Reorder / Duplicate / Delete / Insert =====
+  function getNonSpaceIndices() {
+    const list = [];
+    tokens.forEach((t, i) => {
+      if (t.type !== "space") list.push(i);
+    });
+    return list;
+  }
+
+  function moveBlock(idx, delta) {
+    const nonSpace = getNonSpaceIndices();
+    const pos = nonSpace.indexOf(idx);
+    const swapPos = pos + delta;
+    if (pos < 0 || swapPos < 0 || swapPos >= nonSpace.length) return;
+    const otherIdx = nonSpace[swapPos];
+    const tmp = tokens[idx].raw;
+    tokens[idx].raw = tokens[otherIdx].raw;
+    tokens[otherIdx].raw = tmp;
+    commitTokensToMarkdown(true);
+  }
+
+  function duplicateBlock(idx) {
+    if (!tokens[idx]) return;
+    const cloneRaw = tokens[idx].raw.trimEnd() + "\n";
+    tokens.splice(idx + 1, 0, { type: "space", raw: "\n" }, { type: tokens[idx].type, raw: cloneRaw });
+    commitTokensToMarkdown(true);
+  }
+
+  function deleteBlock(idx) {
+    if (!tokens[idx]) return;
+    tokens.splice(idx, 1);
+    if (tokens[idx] && tokens[idx].type === "space") {
+      tokens.splice(idx, 1);
+    }
+    commitTokensToMarkdown(true);
+  }
+
+  function openInsertMenu(afterIdx, anchorRect) {
+    insertAfterIdx = afterIdx;
+    insertMenu.classList.add("visible");
+    const menuRect = insertMenu.getBoundingClientRect();
+    const top = Math.min(window.innerHeight - menuRect.height - 12, Math.max(54, anchorRect.bottom + 6));
+    const left = Math.min(window.innerWidth - menuRect.width - 12, Math.max(12, anchorRect.left));
+    insertMenu.style.top = `${top}px`;
+    insertMenu.style.left = `${left}px`;
+  }
+
+  insertMenu.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-insert]");
+    if (!btn) return;
+    const template = INSERT_TEMPLATES[btn.dataset.insert];
+    if (!template) return;
+
+    if (insertAfterIdx === -1 || insertAfterIdx === null || !tokens[insertAfterIdx]) {
+      const prefix = mdInput.value.endsWith("\n\n") ? "" : mdInput.value.endsWith("\n") ? "\n" : "\n\n";
+      tokens.push({ type: "space", raw: prefix }, { type: "paragraph", raw: template });
+    } else {
+      const needsGap = !tokens[insertAfterIdx].raw.endsWith("\n\n");
+      const gap = needsGap ? "\n" : "";
+      tokens.splice(insertAfterIdx + 1, 0, { type: "space", raw: gap }, { type: "paragraph", raw: template + "\n" });
+    }
+    commitTokensToMarkdown(true);
+  });
+
+  // ===== Inline Selection Formatting Toolbar =====
+  document.addEventListener("selectionchange", () => {
+    if (!editMode) {
+      inlineBar.classList.remove("visible");
+      return;
+    }
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) {
+      inlineBar.classList.remove("visible");
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const container =
+      range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement;
+    if (!container || !container.closest("#pages-stage [contenteditable='true']")) {
+      inlineBar.classList.remove("visible");
+      return;
+    }
+
+    const rect = range.getBoundingClientRect();
+    if (rect.width < 2) {
+      inlineBar.classList.remove("visible");
+      return;
+    }
+    inlineBar.classList.add("visible");
+    const barRect = inlineBar.getBoundingClientRect();
+    inlineBar.style.top = `${Math.max(54, rect.top - barRect.height - 6)}px`;
+    inlineBar.style.left = `${Math.max(12, Math.min(window.innerWidth - barRect.width - 12, rect.left + rect.width / 2 - barRect.width / 2))}px`;
+  });
+
+  inlineBar.addEventListener("mousedown", (e) => e.preventDefault());
+  inlineBar.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-fmt]");
+    if (!btn) return;
+    const fmt = btn.dataset.fmt;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+
+    if (fmt === "bold") document.execCommand("bold");
+    else if (fmt === "italic") document.execCommand("italic");
+    else if (fmt === "strike") document.execCommand("strikeThrough");
+    else if (fmt === "code") {
+      const text = sel.toString();
+      document.execCommand("insertHTML", false, `<code>${escapeXml(text)}</code>`);
+    } else if (fmt === "link") {
+      const url = prompt("請輸入超連結網址（URL）：", "https://");
+      if (url) document.execCommand("createLink", false, url);
+    }
+
+    const activeEl = document.activeElement?.closest("[data-block-idx]");
+    if (activeEl) syncBlockWithoutRerender(activeEl);
+  });
+
+  // Close insert menu on outside click
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#insert-menu") && !e.target.closest(".bottom-add-btn") && !e.target.closest("#block-bar")) {
+      insertMenu.classList.remove("visible");
+    }
+  });
+
+  // Global Undo / Redo shortcut when focused in preview
+  document.addEventListener("keydown", (e) => {
+    if (document.activeElement === mdInput) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) {
+      e.preventDefault();
+      doUndo();
+    } else if (mod && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) {
+      e.preventDefault();
+      doRedo();
+    }
+  });
+
+  // ===== Zoom & Layout Helpers =====
   function fitPreviewZoom() {
     const firstPage = pagesStage.querySelector(".pdf-page");
     if (!firstPage) return;
@@ -1774,7 +2814,10 @@ print(summarize([92.5, 88.0, 96.5]))
 
   function scheduleRender() {
     clearTimeout(renderTimer);
-    renderTimer = setTimeout(paginateAndRender, 60);
+    renderTimer = setTimeout(() => {
+      pushHistory(mdInput.value);
+      paginateAndRender();
+    }, 100);
   }
 
   function applyAll() {
@@ -1784,7 +2827,7 @@ print(summarize([92.5, 88.0, 96.5]))
     saveSettings();
   }
 
-  // Bind controls
+  // Bind setting controls
   function bind(id, key, event = "input", transform = (v) => v) {
     el(id).addEventListener(event, (e) => {
       settings[key] = transform(e.target.type === "checkbox" ? e.target.checked : e.target.value);
@@ -1823,7 +2866,6 @@ print(summarize([92.5, 88.0, 96.5]))
   bind("s-toc", "toc", "change");
   bind("s-hljs", "hljs", "change");
 
-  // Watermark preset chips
   document.querySelectorAll(".chip[data-wm]").forEach((btn) => {
     btn.addEventListener("click", () => {
       settings.wmText = btn.dataset.wm;
@@ -1836,6 +2878,19 @@ print(summarize([92.5, 88.0, 96.5]))
     });
   });
 
+  // Edit mode toggle
+  btnEditMode.addEventListener("click", () => {
+    editMode = !editMode;
+    btnEditMode.textContent = editMode ? "✏️ 互動編輯：開" : "👁 唯讀預覽";
+    btnEditMode.className = editMode ? "btn btn-edit-on" : "btn btn-secondary";
+    previewPane.classList.toggle("edit-enabled", editMode);
+    hideFloatingBars();
+    paginateAndRender();
+  });
+
+  btnUndo.addEventListener("click", doUndo);
+  btnRedo.addEventListener("click", doRedo);
+
   // View mode switcher
   el("view-switch").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-mode]");
@@ -1843,10 +2898,11 @@ print(summarize([92.5, 88.0, 96.5]))
     el("view-switch").querySelectorAll("button").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     workspace.className = `workspace mode-${btn.dataset.mode}`;
+    hideFloatingBars();
     setTimeout(fitPreviewZoom, 30);
   });
 
-  // Toggle settings sidebar (default open on desktop; collapsed only on mobile <= 768px)
+  // Settings sidebar toggle
   function setDrawerOpen(open) {
     settingsDrawer.classList.toggle("collapsed", !open);
     btnSettings.classList.toggle("active", open);
@@ -1869,8 +2925,18 @@ print(summarize([92.5, 88.0, 96.5]))
   mdInput.addEventListener("input", scheduleRender);
   el("btn-open").addEventListener("click", () => filePicker.click());
   filePicker.addEventListener("change", (e) => loadFile(e.target.files[0]));
-  el("btn-export").addEventListener("click", () => window.print());
-  window.addEventListener("resize", fitPreviewZoom);
+  el("btn-export").addEventListener("click", () => {
+    hideFloatingBars();
+    window.print();
+  });
+  window.addEventListener("resize", () => {
+    hideFloatingBars();
+    fitPreviewZoom();
+  });
+  previewPane.addEventListener("scroll", () => {
+    blockBar.classList.remove("visible");
+    inlineBar.classList.remove("visible");
+  });
 
   function loadFile(file) {
     if (!file) return;
@@ -1880,6 +2946,7 @@ print(summarize([92.5, 88.0, 96.5]))
       currentFileName = file.name.replace(/\.(md|markdown|txt)$/i, "");
       document.title = currentFileName;
       fileLabel.textContent = `目前檔案：${file.name}`;
+      pushHistory(mdInput.value);
       paginateAndRender();
     };
     reader.readAsText(file, "utf-8");
@@ -1909,11 +2976,12 @@ print(summarize([92.5, 88.0, 96.5]))
     }
   });
 
-  // Init: open settings drawer by default on desktop/tablet; collapse only on mobile (<= 768px)
+  // Init
   if (window.innerWidth <= 768) {
     setDrawerOpen(false);
   }
   mdInput.value = SAMPLE_MD;
+  pushHistory(SAMPLE_MD);
   syncInputsFromSettings();
   applyAll();
 </script>
