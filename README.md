@@ -1,4 +1,4 @@
-# MD2PDF — Offline Markdown to Watermarked PDF
+# MD2PDF2MD — Offline WYSIWYG Markdown ⇄ Watermarked PDF
 
 > Pure client-side static web app that converts Markdown (`.md`) to paginated, watermarked PDFs directly in your browser. Zero backend, zero uploads.
 

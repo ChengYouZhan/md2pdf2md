@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MD2PDF — Offline WYSIWYG Markdown to Watermarked PDF</title>
+<title>MD2PDF2MD — Offline WYSIWYG Markdown ⇄ PDF</title>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css" id="hljs-theme">
@@ -1201,7 +1201,7 @@
 
 <div class="toolbar">
   <div class="brand">
-    <span>MD2PDF</span>
+    <span>MD2PDF2MD</span>
     <span class="badge">Offline WYSIWYG</span>
   </div>
 
@@ -1499,14 +1499,14 @@
     h3: "### 新小標題\n",
     p: "請在此輸入內文文字。\n",
     table: "| 欄位 1 | 欄位 2 | 欄位 3 |\n| :--- | :---: | :--- |\n| 內容 A | 內容 B | 內容 C |\n| 內容 D | 內容 E | 內容 F |\n",
-    code: "```bash\n# 在此輸入指令或程式碼\necho \"Hello MD2PDF\"\n```\n",
+    code: "```bash\n# 在此輸入指令或程式碼\necho \"Hello MD2PDF2MD\"\n```\n",
     checklist: "- [ ] 待辦項目 1\n- [ ] 待辦項目 2\n",
     quote: "> 請在此輸入引用或注意事項。\n",
     hr: "---\n",
     pagebreak: "<!-- pagebreak -->\n",
   };
 
-  const SAMPLE_MD = `# MD2PDF 雙向互動式 Markdown 範例
+  const SAMPLE_MD = `# MD2PDF2MD 雙向互動式 Markdown 範例
 
 > **試試看直接點預覽畫面編輯！** 點擊任意文字、標題、表格儲存格或核取方塊即可修改並即時反哺回左側 Markdown；滑鼠移到區塊上可**新增區塊、加減表格行列、切換程式碼語言或上下移動**。
 
@@ -1566,7 +1566,7 @@ print(summarize([92.5, 88.0, 96.5]))
 
 \`\`\`json
 {
-  "tool": "MD2PDF",
+  "tool": "MD2PDF2MD",
   "mode": "WYSIWYG-Bidirectional",
   "watermark": "INTERNAL USE ONLY"
 }
