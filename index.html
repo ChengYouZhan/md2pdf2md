@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MD2PDF — Markdown 轉浮水印 PDF</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css" id="hljs-theme">
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/common.min.js"></script>
+<style id="dynamic-page-style"></style>
+<style>
+  :root {
+    --app-bg: #e2e8f0;
+    --bar-bg: #0f172a;
+    --bar-text: #f8fafc;
+    --border: #cbd5e1;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+
+    /* Document Theme Variables (Default: Tech Blue) */
+    --doc-bg: #ffffff;
+    --doc-text: #1e293b;
+    --doc-heading: #0f172a;
+    --doc-h3: #1e40af;
+    --doc-accent: #2563eb;
+    --doc-border: #cbd5e1;
+    --doc-hr: #e2e8f0;
+    --doc-quote-bg: #f1f5f9;
+    --doc-quote-text: #334155;
+    --doc-th-bg: #eff6ff;
+    --doc-th-text: #1e3a8a;
+    --doc-tr-even: #f8fafc;
+    --doc-code-bg: #f1f5f9;
+    --doc-code-text: #0f172a;
+    --doc-pre-bg: #f8fafc;
+    --doc-muted: #94a3b8;
+
+    /* Typography Variables */
+    --doc-font: "Microsoft JhengHei", "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+    --doc-size: 10.5pt;
+    --doc-lh: 1.6;
+    --paper-w: 210mm;
+    --paper-h: 297mm;
+    --paper-pad: 15mm;
+  }
+
+  /* ===== Document Themes ===== */
+  .theme-mono {
+    --doc-bg: #ffffff;
+    --doc-text: #111827;
+    --doc-heading: #000000;
+    --doc-h3: #1f2937;
+    --doc-accent: #111827;
+    --doc-border: #9ca3af;
+    --doc-hr: #d1d5db;
+    --doc-quote-bg: #f9fafb;
+    --doc-quote-text: #374151;
+    --doc-th-bg: #f3f4f6;
+    --doc-th-text: #111827;
+    --doc-tr-even: #fafafa;
+    --doc-code-bg: #f3f4f6;
+    --doc-code-text: #111827;
+    --doc-pre-bg: #f9fafb;
+    --doc-muted: #6b7280;
+  }
+
+  .theme-emerald {
+    --doc-bg: #ffffff;
+    --doc-text: #1f2937;
+    --doc-heading: #064e3b;
+    --doc-h3: #047857;
+    --doc-accent: #059669;
+    --doc-border: #a7f3d0;
+    --doc-hr: #d1fae5;
+    --doc-quote-bg: #ecfdf5;
+    --doc-quote-text: #065f46;
+    --doc-th-bg: #d1fae5;
+    --doc-th-text: #064e3b;
+    --doc-tr-even: #f0fdf4;
+    --doc-code-bg: #ecfdf5;
+    --doc-code-text: #064e3b;
+    --doc-pre-bg: #f8fafc;
+    --doc-muted: #6b7280;
+  }
+
+  .theme-warm {
+    --doc-bg: #fffdf7;
+    --doc-text: #292524;
+    --doc-heading: #451a03;
+    --doc-h3: #92400e;
+    --doc-accent: #b45309;
+    --doc-border: #e7e5e4;
+    --doc-hr: #e7e5e4;
+    --doc-quote-bg: #fef3c7;
+    --doc-quote-text: #78350f;
+    --doc-th-bg: #fef3c7;
+    --doc-th-text: #78350f;
+    --doc-tr-even: #fafaf9;
+    --doc-code-bg: #f5f5f4;
+    --doc-code-text: #44403c;
+    --doc-pre-bg: #f5f5f4;
+    --doc-muted: #a8a29e;
+  }
+
+  .theme-dark {
+    --doc-bg: #0f172a;
+    --doc-text: #e2e8f0;
+    --doc-heading: #f8fafc;
+    --doc-h3: #38bdf8;
+    --doc-accent: #38bdf8;
+    --doc-border: #334155;
+    --doc-hr: #1e293b;
+    --doc-quote-bg: #1e293b;
+    --doc-quote-text: #cbd5e1;
+    --doc-th-bg: #1e293b;
+    --doc-th-text: #7dd3fc;
+    --doc-tr-even: #162033;
+    --doc-code-bg: #1e293b;
+    --doc-code-text: #f1f5f9;
+    --doc-pre-bg: #1e293b;
+    --doc-muted: #64748b;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: "Microsoft JhengHei", "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+    color: #1e293b;
+    background: var(--app-bg);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ===== Top Toolbar ===== */
+  .toolbar {
+    background: var(--bar-bg);
+    color: var(--bar-text);
+    padding: 8px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
+    z-index: 40;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  .badge {
+    font-size: 11px;
+    font-weight: 500;
+    background: rgba(37, 99, 235, 0.25);
+    color: #93c5fd;
+    border: 1px solid rgba(147, 197, 253, 0.35);
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+
+  .view-switch {
+    display: inline-flex;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 7px;
+    padding: 2px;
+    margin-left: 8px;
+  }
+
+  .view-switch button {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 12px;
+    font-family: inherit;
+    padding: 4px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .view-switch button.active {
+    background: #334155;
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .quick-theme {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: #cbd5e1;
+    margin-left: 6px;
+  }
+
+  .quick-theme select {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+    font-family: inherit;
+    outline: none;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .btn-secondary {
+    background: #334155;
+    color: #f8fafc;
+  }
+
+  .btn-secondary:hover {
+    background: #475569;
+  }
+
+  .btn-secondary.active {
+    background: #1d4ed8;
+    color: #ffffff;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  /* ===== Main Layout ===== */
+  .main-container {
+    position: relative;
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* ===== Settings Sidebar ===== */
+  .settings-drawer {
+    width: 300px;
+    max-width: 85vw;
+    background: #ffffff;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 14px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    z-index: 35;
+  }
+
+  .settings-drawer.collapsed {
+    display: none;
+  }
+
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .btn-close-drawer {
+    border: none;
+    background: #f1f5f9;
+    color: #475569;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .btn-close-drawer:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+
+  .drawer-backdrop {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    z-index: 32;
+  }
+
+  /* On narrower screens, float the settings drawer over the workspace so preview is never crushed */
+  @media (max-width: 1180px) {
+    .settings-drawer {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      box-shadow: 4px 0 24px rgba(15, 23, 42, 0.25);
+    }
+
+    .settings-drawer:not(.collapsed) + .drawer-backdrop {
+      display: block;
+    }
+
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    .workspace:not(.mode-editor):not(.mode-preview) {
+      grid-template-columns: 1fr;
+      grid-template-rows: 42% 58%;
+    }
+
+    .editor-pane {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+  }
+
+  .setting-group {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #f8fafc;
+  }
+
+  .setting-group h4 {
+    margin: 0 0 10px 0;
+    font-size: 12.5px;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .setting-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 9px;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .setting-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .setting-row.inline {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .setting-row input[type="text"],
+  .setting-row select {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 12.5px;
+    font-family: inherit;
+    background: #ffffff;
+    color: #0f172a;
+  }
+
+  .setting-row input[type="range"] {
+    width: 100%;
+    accent-color: #2563eb;
+  }
+
+  .setting-row input[type="color"] {
+    width: 44px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .label-val {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+  }
+
+  .preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  .chip {
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+  }
+
+  .chip:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+  }
+
+  .btn-reset {
+    width: 100%;
+    background: #ffffff;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    padding: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .btn-reset:hover {
+    background: #fef2f2;
+  }
+
+  /* ===== Workspace Split View ===== */
+  .workspace {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 44% 56%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .workspace.mode-preview {
+    grid-template-columns: 0 1fr;
+  }
+
+  .workspace.mode-preview .editor-pane {
+    display: none;
+  }
+
+  .workspace.mode-editor {
+    grid-template-columns: 1fr 0;
+  }
+
+  .workspace.mode-editor .preview-pane {
+    display: none;
+  }
+
+  .editor-pane {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    background: #ffffff;
+    min-height: 0;
+  }
+
+  .pane-header {
+    padding: 7px 14px;
+    font-size: 12px;
+    color: #64748b;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  #md-input {
+    flex: 1;
+    width: 100%;
+    border: none;
+    resize: none;
+    padding: 14px;
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #0f172a;
+    outline: none;
+  }
+
+  .preview-pane {
+    overflow: auto;
+    padding: 20px;
+    background: var(--app-bg);
+    display: block;
+  }
+
+  /* ===== Paper Preview ===== */
+  .paper {
+    position: relative;
+    width: min(var(--paper-w), 100%);
+    min-height: var(--paper-h);
+    margin: 0 auto;
+    background: var(--doc-bg);
+    padding: var(--paper-pad);
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.16);
+    border-radius: 3px;
+    overflow: hidden;
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+
+  .preview-watermark {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .print-watermark {
+    display: none;
+  }
+
+  /* ===== Rendered Markdown Typography ===== */
+  .md-body {
+    position: relative;
+    z-index: 1;
+    font-family: var(--doc-font);
+    font-size: var(--doc-size);
+    line-height: var(--doc-lh);
+    color: var(--doc-text);
+  }
+
+  .doc-toc {
+    background: var(--doc-quote-bg);
+    border: 1px solid var(--doc-border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: 0 0 16px 0;
+    font-size: 0.92em;
+    break-inside: avoid;
+  }
+
+  .doc-toc-title {
+    font-weight: 700;
+    color: var(--doc-heading);
+    margin-bottom: 6px;
+  }
+
+  .doc-toc ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .doc-toc li.toc-h3 {
+    margin-left: 14px;
+    list-style-type: circle;
+  }
+
+  .doc-toc a {
+    color: var(--doc-h3);
+    text-decoration: none;
+  }
+
+  .md-body h1 {
+    font-size: 1.72em;
+    color: var(--doc-heading);
+    border-bottom: 2px solid var(--doc-accent);
+    padding-bottom: 6px;
+    margin-top: 0;
+    margin-bottom: 12px;
+  }
+
+  .md-body h2 {
+    font-size: 1.3em;
+    color: var(--doc-heading);
+    border-bottom: 1px solid var(--doc-border);
+    padding-bottom: 4px;
+    margin-top: 18px;
+    margin-bottom: 10px;
+    break-after: avoid;
+  }
+
+  .md-body h3 {
+    font-size: 1.1em;
+    color: var(--doc-h3);
+    margin-top: 14px;
+    margin-bottom: 6px;
+    break-after: avoid;
+  }
+
+  .md-body hr {
+    border: none;
+    border-top: 1px solid var(--doc-hr);
+    margin: 14px 0;
+  }
+
+  .md-body blockquote {
+    margin: 10px 0;
+    padding: 8px 12px;
+    background: var(--doc-quote-bg);
+    border-left: 4px solid var(--doc-accent);
+    border-radius: 3px;
+    color: var(--doc-quote-text);
+  }
+
+  .md-body blockquote p {
+    margin: 0;
+  }
+
+  .md-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 14px 0;
+    font-size: 0.92em;
+  }
+
+  .md-body tr {
+    break-inside: avoid;
+  }
+
+  .md-body th,
+  .md-body td {
+    border: 1px solid var(--doc-border);
+    padding: 6px 8px;
+    vertical-align: top;
+  }
+
+  .md-body th {
+    background: var(--doc-th-bg);
+    color: var(--doc-th-text);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .md-body tr:nth-child(even) td {
+    background: var(--doc-tr-even);
+  }
+
+  .md-body td[align="center"],
+  .md-body td[style*="text-align: center"],
+  .md-body td[style*="text-align:center"] {
+    white-space: nowrap;
+  }
+
+  .md-body code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: 0.88em;
+    background: var(--doc-code-bg);
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: var(--doc-code-text);
+  }
+
+  .md-body pre {
+    background: var(--doc-pre-bg);
+    border: 1px solid var(--doc-border);
+    border-radius: 5px;
+    padding: 9px 11px;
+    overflow-x: auto;
+    margin: 6px 0 10px 0;
+    break-inside: avoid;
+  }
+
+  .md-body pre code {
+    background: transparent !important;
+    padding: 0;
+    font-size: 0.86em;
+    line-height: 1.5;
+  }
+
+  .md-body ul,
+  .md-body ol {
+    margin: 4px 0 8px 0;
+    padding-left: 22px;
+  }
+
+  .md-body li {
+    margin: 2px 0;
+  }
+
+  .md-body li.task-item {
+    list-style-type: none;
+    margin-left: -18px;
+  }
+
+  .md-body li.task-item input[type="checkbox"] {
+    margin-right: 6px;
+    vertical-align: middle;
+    accent-color: var(--doc-accent);
+  }
+
+  .md-body del,
+  .md-body s {
+    color: var(--doc-muted);
+  }
+
+  .md-body img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+
+  /* Drag overlay */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(37, 99, 235, 0.14);
+    border: 3px dashed #2563eb;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    font-size: 20px;
+    font-weight: 700;
+    color: #1e40af;
+    backdrop-filter: blur(2px);
+  }
+
+  .drop-overlay.active {
+    display: flex;
+  }
+
+  /* ===== Print / PDF Export Styles ===== */
+  @media print {
+    body {
+      background: var(--doc-bg) !important;
+      height: auto !important;
+      overflow: visible !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    .toolbar,
+    .settings-drawer,
+    .drawer-backdrop,
+    .editor-pane,
+    .drop-overlay,
+    .preview-watermark {
+      display: none !important;
+    }
+
+    .main-container,
+    .workspace {
+      display: block !important;
+      overflow: visible !important;
+    }
+
+    .preview-pane {
+      padding: 0 !important;
+      background: var(--doc-bg) !important;
+      overflow: visible !important;
+      display: block !important;
+    }
+
+    .paper {
+      width: auto !important;
+      min-height: auto !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      overflow: visible !important;
+    }
+
+    .print-watermark {
+      display: block !important;
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 9999 !important;
+      pointer-events: none !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand">
+    <span>MD2PDF</span>
+    <span class="badge">純本機運算</span>
+  </div>
+
+  <div class="view-switch" id="view-switch">
+    <button data-mode="split" class="active">雙欄</button>
+    <button data-mode="preview">僅預覽</button>
+    <button data-mode="editor">僅編輯</button>
+  </div>
+
+  <label class="quick-theme">
+    主題
+    <select id="quick-theme-select">
+      <option value="blue">科技藍（預設）</option>
+      <option value="mono">極簡黑白</option>
+      <option value="emerald">商務深翠</option>
+      <option value="warm">質感暖紙</option>
+      <option value="dark">暗黑開發者</option>
+    </select>
+  </label>
+
+  <div class="actions">
+    <input id="file-picker" type="file" accept=".md,.markdown,.txt" hidden>
+    <button class="btn btn-secondary" id="btn-settings">⚙ 設定</button>
+    <button class="btn btn-secondary" id="btn-open">開啟 .md</button>
+    <button class="btn btn-primary" id="btn-export">匯出 PDF</button>
+  </div>
+</div>
+
+<div class="main-container">
+  <!-- Collapsible Settings Panel -->
+  <aside class="settings-drawer collapsed" id="settings-drawer">
+    <div class="drawer-header">
+      <span>⚙ 文件與浮水印設定</span>
+      <button class="btn-close-drawer" id="btn-close-drawer" title="收合設定">✕</button>
+    </div>
+    <div class="setting-group">
+      <h4>🎨 佈景主題與字型</h4>
+      <div class="setting-row">
+        <span>文件主題</span>
+        <select id="s-theme">
+          <option value="blue">科技藍（Tech Blue）</option>
+          <option value="mono">極簡黑白（Classic Mono）</option>
+          <option value="emerald">商務深翠（Executive Emerald）</option>
+          <option value="warm">質感暖紙（Warm Editorial）</option>
+          <option value="dark">暗黑開發者（Dark Dev）</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <span>字型風格</span>
+        <select id="s-font">
+          <option value="jhenghei">微軟正黑體（無襯線）</option>
+          <option value="serif">明體／宋體（襯線正式）</option>
+          <option value="system">現代系統黑體</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <div class="label-val"><span>正文字級</span><strong id="v-fontsize">10.5 pt</strong></div>
+        <input id="s-fontsize" type="range" min="8.5" max="13" step="0.5" value="10.5">
+      </div>
+      <div class="setting-row">
+        <div class="label-val"><span>行距</span><strong id="v-lh">1.60</strong></div>
+        <input id="s-lh" type="range" min="1.35" max="1.95" step="0.05" value="1.60">
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h4>💧 浮水印設定</h4>
+      <div class="setting-row">
+        <span>浮水印文字</span>
+        <input id="s-wm-text" type="text" value="INTERNAL USE ONLY" placeholder="留空可關閉">
+        <div class="preset-chips">
+          <button type="button" class="chip" data-wm="INTERNAL USE ONLY">INTERNAL USE</button>
+          <button type="button" class="chip" data-wm="CONFIDENTIAL">CONFIDENTIAL</button>
+          <button type="button" class="chip" data-wm="DRAFT">DRAFT</button>
+          <button type="button" class="chip" data-wm="DO NOT DISTRIBUTE">DO NOT DISTRIBUTE</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span>樣式</span>
+        <select id="s-wm-style">
+          <option value="tiled">滿版平鋪重複</option>
+          <option value="center">置中單一大字</option>
+          <option value="corner">右下角機密印記</option>
+          <option value="none">關閉浮水印</option>
+        </select>
+      </div>
+      <div class="setting-row inline">
+        <span>浮水印顏色</span>
+        <input id="s-wm-color" type="color" value="#64748b">
+      </div>
+      <div class="setting-row">
+        <div class="label-val"><span>透明度</span><strong id="v-wm-opacity">0.10</strong></div>
+        <input id="s-wm-opacity" type="range" min="0.03" max="0.30" step="0.01" value="0.10">
+      </div>
+      <div class="setting-row">
+        <div class="label-val"><span>字體大小</span><strong id="v-wm-size">20 px</strong></div>
+        <input id="s-wm-size" type="range" min="12" max="44" step="1" value="20">
+      </div>
+      <div class="setting-row">
+        <div class="label-val"><span>旋轉角度</span><strong id="v-wm-angle">-28°</strong></div>
+        <input id="s-wm-angle" type="range" min="-60" max="60" step="2" value="-28">
+      </div>
+      <div class="setting-row">
+        <span>平鋪密度（僅滿版平鋪）</span>
+        <select id="s-wm-density">
+          <option value="loose">寬鬆</option>
+          <option value="normal" selected>適中（預設）</option>
+          <option value="dense">緊密</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h4>📄 頁面與列印設定</h4>
+      <div class="setting-row">
+        <span>紙張大小</span>
+        <select id="s-paper">
+          <option value="A4">A4（210 × 297 mm）</option>
+          <option value="Letter">Letter（216 × 279 mm）</option>
+          <option value="A5">A5（148 × 210 mm）</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <span>紙張方向</span>
+        <select id="s-orient">
+          <option value="portrait">直向（Portrait）</option>
+          <option value="landscape">橫向（Landscape）</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <span>邊距</span>
+        <select id="s-margin">
+          <option value="10mm">窄（10 mm）</option>
+          <option value="15mm" selected>標準（15 mm）</option>
+          <option value="22mm">寬（22 mm）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h4>✨ 進階功能</h4>
+      <label class="setting-row inline">
+        <span>自動產生目錄（TOC）</span>
+        <input id="s-toc" type="checkbox">
+      </label>
+      <label class="setting-row inline">
+        <span>程式碼語法高亮</span>
+        <input id="s-hljs" type="checkbox" checked>
+      </label>
+      <label class="setting-row inline">
+        <span>列印自動頁碼</span>
+        <input id="s-pagenum" type="checkbox" checked>
+      </label>
+      <div class="setting-row">
+        <span>自訂頁首文字（選填）</span>
+        <input id="s-header" type="text" placeholder="例如：Technical Specification v1.0">
+      </div>
+      <div class="setting-row">
+        <span>自訂頁尾文字（選填）</span>
+        <input id="s-footer" type="text" placeholder="例如：Confidential — Do Not Distribute">
+      </div>
+    </div>
+
+    <button class="btn-reset" id="btn-reset">重設所有設定</button>
+  </aside>
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+
+  <!-- Editor & Live Preview -->
+  <div class="workspace" id="workspace">
+    <div class="editor-pane">
+      <div class="pane-header">
+        <span id="file-label">Markdown 編輯區（支援直接拖曳 .md 檔案）</span>
+        <span id="word-count">0 字</span>
+      </div>
+      <textarea id="md-input" spellcheck="false"></textarea>
+    </div>
+
+    <div class="preview-pane">
+      <div class="paper" id="paper">
+        <div class="preview-watermark" id="preview-watermark"></div>
+        <div class="md-body" id="preview"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="print-watermark" id="print-watermark"></div>
+<div class="drop-overlay" id="drop-overlay">放開滑鼠以載入 Markdown 檔案</div>
+
+<script>
+  const STORAGE_KEY = "md2pdf_settings_v2";
+
+  const DEFAULTS = {
+    theme: "blue",
+    font: "jhenghei",
+    fontsize: 10.5,
+    lh: 1.6,
+    wmText: "INTERNAL USE ONLY",
+    wmStyle: "tiled",
+    wmColor: "#64748b",
+    wmOpacity: 0.10,
+    wmSize: 20,
+    wmAngle: -28,
+    wmDensity: "normal",
+    paper: "A4",
+    orient: "portrait",
+    margin: "15mm",
+    toc: false,
+    hljs: true,
+    pagenum: true,
+    header: "",
+    footer: "",
+  };
+
+  const FONT_MAP = {
+    jhenghei: '"Microsoft JhengHei", "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif',
+    serif: '"PMingLiU", "Noto Serif TC", "Songti TC", Georgia, serif',
+    system: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif',
+  };
+
+  const PAPER_DIM = {
+    A4: { w: "210mm", h: "297mm" },
+    Letter: { w: "216mm", h: "279mm" },
+    A5: { w: "148mm", h: "210mm" },
+  };
+
+  const SAMPLE_MD = `# MD2PDF Markdown 元件展示範例
+
+> **快速上手：** 可直接將 \`.md\` 檔案拖曳到視窗內，或在左側「⚙ 設定」面板自由切換**佈景主題、浮水印、字型、紙張版面、自動目錄與頁碼**。按下右上角「匯出 PDF」→ 選擇「另存為 PDF」並勾選「背景圖形」即可輸出！
+
+---
+
+## 1. 文字樣式與行內元素
+
+這是一段普通內文，支援 **粗體（Bold）**、*斜體（Italic）*、***粗斜體***、~~刪除線（Strikethrough）~~，以及行內程式碼 \`npm run build\` 與超連結 [Markdown Guide](https://www.markdownguide.org/)。
+
+也支援常見的數學與單位符號轉換，例如：容量 $\\ge 2\\text{GB}$、溫度範圍 $-20^\\circ\\text{C} \\sim 70^\\circ\\text{C}$、誤差 $\\pm 0.5\\%$、尺寸 $1920 \\times 1080$。
+
+---
+
+## 2. 表格排版（Table）
+
+支援左對齊、置中與右對齊，且置中短欄位會自動避免斷行：
+
+| 編號 | 元件名稱 | 狀態 | 說明 |
+| :---: | :--- | :---: | :--- |
+| 1 | 標題階層（H1 ~ H3） | 支援 | 自動套用主題配色，可搭配側欄「自動目錄」 |
+| 2 | 核取方塊（Task List） | 支援 | 使用 \`- [x]\` 與 \`- [ ]\` 標記完成進度 |
+| 3 | 程式碼高亮（Code Block） | 支援 | 依亮／暗主題自動切換 \`highlight.js\` 配色 |
+| 4 | 滿版浮水印（Watermark） | 支援 | 向量 SVG 渲染，列印每頁皆自動套用 |
+
+---
+
+## 3. 清單與核取方塊（Lists & Checklist）
+
+### 待辦清單（Task List）
+- [x] 撰寫專案規格書與測試項目
+- [x] 調整佈景主題與滿版斜角浮水印
+- [ ] 開啟「自動產生目錄（TOC）」預覽目錄區塊
+- [ ] 點擊右上角「匯出 PDF」完成輸出
+
+### 巢狀清單（Nested List）
+1. 準備階段
+   * 確認需求規格與驗收標準
+   * 準備測試環境與腳本
+2. 執行與驗證
+   * 記錄測試數據與 Log
+   * 匯出帶浮水印的正式報告 PDF
+
+---
+
+## 4. 程式碼區塊（Code Blocks）
+
+### Shell 指令範例
+\`\`\`bash
+# 檢查版本並執行測試
+python --version
+./run_tests.sh --verbose --output ./report.log
+\`\`\`
+
+### Python 範例
+\`\`\`python
+def summarize(scores: list[float]) -> dict[str, float]:
+    """計算平均與最大值"""
+    return {
+        "avg": round(sum(scores) / len(scores), 2),
+        "max": max(scores),
+    }
+
+print(summarize([92.5, 88.0, 96.5]))
+\`\`\`
+
+### JSON 範例
+\`\`\`json
+{
+  "tool": "MD2PDF",
+  "theme": "tech-blue",
+  "watermark": {
+    "text": "INTERNAL USE ONLY",
+    "style": "tiled",
+    "opacity": 0.10
+  }
+}
+\`\`\`
+
+---
+
+## 5. 引用區塊與刪除標題
+
+> **注意事項：**
+> 本工具 100% 於本機瀏覽器執行，您的 Markdown 文件內容不會上傳至任何外部伺服器。
+
+~~### 已停用章節範例（支援整行標題刪除線）~~
+`;
+
+  // DOM refs
+  const el = (id) => document.getElementById(id);
+  const mdInput = el("md-input");
+  const preview = el("preview");
+  const paper = el("paper");
+  const previewWm = el("preview-watermark");
+  const printWm = el("print-watermark");
+  const dynamicPageStyle = el("dynamic-page-style");
+  const hljsThemeLink = el("hljs-theme");
+  const workspace = el("workspace");
+  const settingsDrawer = el("settings-drawer");
+  const btnSettings = el("btn-settings");
+  const filePicker = el("file-picker");
+  const fileLabel = el("file-label");
+  const wordCount = el("word-count");
+  const dropOverlay = el("drop-overlay");
+
+  let settings = loadSettings();
+
+  marked.setOptions({ gfm: true, breaks: false });
+
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return { ...DEFAULTS, ...saved };
+    } catch {
+      return { ...DEFAULTS };
+    }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    } catch {}
+  }
+
+  function syncInputsFromSettings() {
+    el("s-theme").value = settings.theme;
+    el("quick-theme-select").value = settings.theme;
+    el("s-font").value = settings.font;
+    el("s-fontsize").value = settings.fontsize;
+    el("s-lh").value = settings.lh;
+    el("s-wm-text").value = settings.wmText;
+    el("s-wm-style").value = settings.wmStyle;
+    el("s-wm-color").value = settings.wmColor;
+    el("s-wm-opacity").value = settings.wmOpacity;
+    el("s-wm-size").value = settings.wmSize;
+    el("s-wm-angle").value = settings.wmAngle;
+    el("s-wm-density").value = settings.wmDensity;
+    el("s-paper").value = settings.paper;
+    el("s-orient").value = settings.orient;
+    el("s-margin").value = settings.margin;
+    el("s-toc").checked = settings.toc;
+    el("s-hljs").checked = settings.hljs;
+    el("s-pagenum").checked = settings.pagenum;
+    el("s-header").value = settings.header;
+    el("s-footer").value = settings.footer;
+    updateReadouts();
+  }
+
+  function updateReadouts() {
+    el("v-fontsize").textContent = `${Number(settings.fontsize).toFixed(1)} pt`;
+    el("v-lh").textContent = Number(settings.lh).toFixed(2);
+    el("v-wm-opacity").textContent = Number(settings.wmOpacity).toFixed(2);
+    el("v-wm-size").textContent = `${settings.wmSize} px`;
+    el("v-wm-angle").textContent = `${settings.wmAngle}°`;
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = hex.replace("#", "");
+    const r = parseInt(clean.substring(0, 2), 16) || 100;
+    const g = parseInt(clean.substring(2, 4), 16) || 116;
+    const b = parseInt(clean.substring(4, 6), 16) || 139;
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function escapeXml(str) {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&apos;");
+  }
+
+  function escapeCssString(str) {
+    return str.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  }
+
+  function applyThemeAndPage() {
+    const root = document.documentElement;
+    paper.className = `paper theme-${settings.theme}`;
+    document.body.className = `theme-${settings.theme}`;
+
+    root.style.setProperty("--doc-font", FONT_MAP[settings.font] || FONT_MAP.jhenghei);
+    root.style.setProperty("--doc-size", `${settings.fontsize}pt`);
+    root.style.setProperty("--doc-lh", String(settings.lh));
+
+    const dim = PAPER_DIM[settings.paper] || PAPER_DIM.A4;
+    const isLand = settings.orient === "landscape";
+    root.style.setProperty("--paper-w", isLand ? dim.h : dim.w);
+    root.style.setProperty("--paper-h", isLand ? dim.w : dim.h);
+    root.style.setProperty("--paper-pad", settings.margin);
+
+    // Switch highlight.js stylesheet for dark vs light theme
+    const hljsCss =
+      settings.theme === "dark"
+        ? "https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css"
+        : "https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css";
+    if (hljsThemeLink.href !== hljsCss) {
+      hljsThemeLink.href = hljsCss;
+    }
+
+    // Dynamic @page rules for PDF size, orientation, margin, header/footer & page numbers
+    const hdr = settings.header.trim();
+    const ftr = settings.footer.trim();
+    const pageNumRule = settings.pagenum
+      ? '@bottom-right { content: counter(page) " / " counter(pages); font-size: 8.5pt; color: #64748b; font-family: "Microsoft JhengHei", sans-serif; }'
+      : "@bottom-right { content: none; }";
+    const headerRule = hdr
+      ? `@top-left { content: "${escapeCssString(hdr)}"; font-size: 8.5pt; color: #64748b; font-family: "Microsoft JhengHei", sans-serif; }`
+      : "@top-left { content: none; }";
+    const footerRule = ftr
+      ? `@bottom-left { content: "${escapeCssString(ftr)}"; font-size: 8.5pt; color: #64748b; font-family: "Microsoft JhengHei", sans-serif; }`
+      : "@bottom-left { content: none; }";
+
+    dynamicPageStyle.textContent = `
+      @page {
+        size: ${settings.paper} ${settings.orient};
+        margin: ${settings.margin};
+        ${headerRule}
+        ${footerRule}
+        ${pageNumRule}
+      }
+    `;
+  }
+
+  function applyWatermark() {
+    const text = settings.wmText.trim();
+    const style = settings.wmStyle;
+    const rgba = hexToRgba(settings.wmColor, settings.wmOpacity);
+    const size = Number(settings.wmSize);
+    const angle = Number(settings.wmAngle);
+
+    if (!text || style === "none") {
+      [previewWm, printWm].forEach((node) => {
+        node.style.backgroundImage = "none";
+      });
+      return;
+    }
+
+    const escaped = escapeXml(text);
+    let bgImage = "";
+    let bgRepeat = "repeat";
+    let bgPosition = "0 0";
+    let bgSize = "auto";
+
+    if (style === "center") {
+      const centerSize = Math.max(28, size * 2.2);
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1100" viewBox="0 0 800 1100">` +
+        `<text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" ` +
+        `transform="rotate(${angle} 400 550)" ` +
+        `font-family="Segoe UI, Arial, Microsoft JhengHei, sans-serif" ` +
+        `font-size="${centerSize}" font-weight="700" fill="${rgba}">${escaped}</text></svg>`;
+      bgImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      bgRepeat = "no-repeat";
+      bgPosition = "center center";
+      bgSize = "contain";
+    } else if (style === "corner") {
+      const w = Math.max(260, text.length * size * 0.72 + 40);
+      const h = size * 2.6;
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
+        `<rect x="4" y="4" width="${w - 8}" height="${h - 8}" rx="6" fill="none" stroke="${rgba}" stroke-width="2"/>` +
+        `<text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" ` +
+        `font-family="Segoe UI, Arial, Microsoft JhengHei, sans-serif" ` +
+        `font-size="${size}" font-weight="700" fill="${rgba}">${escaped}</text></svg>`;
+      bgImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      bgRepeat = "no-repeat";
+      bgPosition = "right 16px bottom 16px";
+      bgSize = "auto";
+    } else {
+      const densityScale =
+        settings.wmDensity === "dense" ? 1.05 : settings.wmDensity === "loose" ? 1.65 : 1.3;
+      const rad = (Math.abs(angle) * Math.PI) / 180;
+      const estTextW = Math.max(120, text.length * size * 0.72);
+      const estTextH = size * 1.35;
+      const rotW = estTextW * Math.cos(rad) + estTextH * Math.sin(rad);
+      const rotH = estTextW * Math.sin(rad) + estTextH * Math.cos(rad);
+      const tileW = Math.round(Math.max(rotW + 48, 220) * densityScale);
+      const tileH = Math.round(Math.max(rotH + 44, 140) * densityScale);
+      const cx = Math.floor(tileW / 2);
+      const cy = Math.floor(tileH / 2);
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${tileW}" height="${tileH}" viewBox="0 0 ${tileW} ${tileH}">` +
+        `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" ` +
+        `transform="rotate(${angle} ${cx} ${cy})" ` +
+        `font-family="Segoe UI, Arial, Microsoft JhengHei, sans-serif" ` +
+        `font-size="${size}" font-weight="700" fill="${rgba}">${escaped}</text></svg>`;
+      bgImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      bgRepeat = "repeat";
+    }
+
+    [previewWm, printWm].forEach((node) => {
+      node.style.backgroundImage = bgImage;
+      node.style.backgroundRepeat = bgRepeat;
+      node.style.backgroundPosition = bgPosition;
+      node.style.backgroundSize = bgSize;
+    });
+  }
+
+  function formatSimpleMath(expr) {
+    return expr
+      .trim()
+      .replace(/\\text\{([^}]*)\}/g, "$1")
+      .replace(/\\ge/g, "≥")
+      .replace(/\\le/g, "≤")
+      .replace(/\\times/g, "×")
+      .replace(/\\pm/g, "±")
+      .replace(/\\sim/g, "~")
+      .replace(/\\%/g, "%")
+      .replace(/\^\\circ/g, "°")
+      .replace(/\\circ/g, "°");
+  }
+
+  function preprocessMarkdown(raw) {
+    let text = raw.replace(/^~~(#{1,6})\s+(.*?)~~\s*$/gm, "$1 ~~$2~~");
+    const parts = text.split(/(```[\s\S]*?```)/g);
+    for (let i = 0; i < parts.length; i += 2) {
+      parts[i] = parts[i].replace(/\$([^$\n]+?)\$/g, (_, expr) => formatSimpleMath(expr));
+    }
+    return parts.join("");
+  }
+
+  function buildToc() {
+    if (!settings.toc) return;
+    const headings = preview.querySelectorAll("h2, h3");
+    if (headings.length === 0) return;
+
+    const tocBox = document.createElement("div");
+    tocBox.className = "doc-toc";
+    const title = document.createElement("div");
+    title.className = "doc-toc-title";
+    title.textContent = "目錄";
+    tocBox.appendChild(title);
+
+    const ul = document.createElement("ul");
+    headings.forEach((h, idx) => {
+      const id = `sec-${idx + 1}`;
+      h.id = id;
+      const li = document.createElement("li");
+      li.className = h.tagName === "H3" ? "toc-h3" : "toc-h2";
+      const a = document.createElement("a");
+      a.href = `#${id}`;
+      a.textContent = h.textContent;
+      li.appendChild(a);
+      ul.appendChild(li);
+    });
+    tocBox.appendChild(ul);
+
+    const firstH1 = preview.querySelector("h1");
+    if (firstH1 && firstH1.nextSibling) {
+      preview.insertBefore(tocBox, firstH1.nextSibling);
+    } else {
+      preview.prepend(tocBox);
+    }
+  }
+
+  function renderMarkdown() {
+    const raw = mdInput.value;
+    wordCount.textContent = `${raw.replace(/\s+/g, "").length} 字`;
+
+    const processed = preprocessMarkdown(raw);
+    const rawHtml = marked.parse(processed);
+    const cleanHtml = DOMPurify.sanitize(rawHtml, {
+      ADD_ATTR: ["disabled", "checked", "type"],
+    });
+    preview.innerHTML = cleanHtml;
+
+    preview.querySelectorAll('li > input[type="checkbox"]').forEach((cb) => {
+      cb.disabled = true;
+      cb.parentElement.classList.add("task-item");
+    });
+
+    if (settings.hljs && window.hljs) {
+      preview.querySelectorAll("pre code").forEach((block) => {
+        hljs.highlightElement(block);
+      });
+    }
+
+    buildToc();
+  }
+
+  function applyAll() {
+    updateReadouts();
+    applyThemeAndPage();
+    applyWatermark();
+    renderMarkdown();
+    saveSettings();
+  }
+
+  // Bind setting controls
+  function bind(id, key, event = "input", transform = (v) => v) {
+    el(id).addEventListener(event, (e) => {
+      settings[key] = transform(e.target.type === "checkbox" ? e.target.checked : e.target.value);
+      if (key === "theme") {
+        el("s-theme").value = settings.theme;
+        el("quick-theme-select").value = settings.theme;
+      }
+      applyAll();
+    });
+  }
+
+  bind("s-theme", "theme", "change");
+  bind("quick-theme-select", "theme", "change");
+  bind("s-font", "font", "change");
+  bind("s-fontsize", "fontsize", "input", Number);
+  bind("s-lh", "lh", "input", Number);
+  bind("s-wm-text", "wmText", "input");
+  bind("s-wm-style", "wmStyle", "change");
+  bind("s-wm-color", "wmColor", "input");
+  bind("s-wm-opacity", "wmOpacity", "input", Number);
+  bind("s-wm-size", "wmSize", "input", Number);
+  bind("s-wm-angle", "wmAngle", "input", Number);
+  bind("s-wm-density", "wmDensity", "change");
+  bind("s-paper", "paper", "change");
+  bind("s-orient", "orient", "change");
+  bind("s-margin", "margin", "change");
+  bind("s-toc", "toc", "change");
+  bind("s-hljs", "hljs", "change");
+  bind("s-pagenum", "pagenum", "change");
+  bind("s-header", "header", "input");
+  bind("s-footer", "footer", "input");
+
+  // Watermark preset chips
+  document.querySelectorAll(".chip[data-wm]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      settings.wmText = btn.dataset.wm;
+      el("s-wm-text").value = settings.wmText;
+      if (settings.wmStyle === "none") {
+        settings.wmStyle = "tiled";
+        el("s-wm-style").value = "tiled";
+      }
+      applyAll();
+    });
+  });
+
+  // View mode switcher
+  el("view-switch").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    el("view-switch").querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    workspace.className = `workspace mode-${btn.dataset.mode}`;
+  });
+
+  // Toggle settings sidebar
+  function setDrawerOpen(open) {
+    settingsDrawer.classList.toggle("collapsed", !open);
+    btnSettings.classList.toggle("active", open);
+  }
+  btnSettings.addEventListener("click", () => {
+    setDrawerOpen(settingsDrawer.classList.contains("collapsed"));
+  });
+  el("btn-close-drawer").addEventListener("click", () => setDrawerOpen(false));
+  el("drawer-backdrop").addEventListener("click", () => setDrawerOpen(false));
+
+  // Reset settings
+  el("btn-reset").addEventListener("click", () => {
+    settings = { ...DEFAULTS };
+    syncInputsFromSettings();
+    applyAll();
+  });
+
+  // Markdown editor & file loading
+  mdInput.addEventListener("input", renderMarkdown);
+  el("btn-open").addEventListener("click", () => filePicker.click());
+  filePicker.addEventListener("change", (e) => loadFile(e.target.files[0]));
+  el("btn-export").addEventListener("click", () => window.print());
+
+  function loadFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      mdInput.value = e.target.result;
+      const baseName = file.name.replace(/\.(md|markdown|txt)$/i, "");
+      document.title = baseName;
+      fileLabel.textContent = `目前檔案：${file.name}`;
+      renderMarkdown();
+    };
+    reader.readAsText(file, "utf-8");
+  }
+
+  // Drag & Drop
+  let dragDepth = 0;
+  window.addEventListener("dragenter", (e) => {
+    e.preventDefault();
+    dragDepth++;
+    dropOverlay.classList.add("active");
+  });
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("dragleave", () => {
+    dragDepth--;
+    if (dragDepth <= 0) {
+      dragDepth = 0;
+      dropOverlay.classList.remove("active");
+    }
+  });
+  window.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    dropOverlay.classList.remove("active");
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      loadFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Init
+  mdInput.value = SAMPLE_MD;
+  syncInputsFromSettings();
+  applyAll();
+</script>
+</body>
+</html>
