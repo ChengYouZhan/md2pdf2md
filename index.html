@@ -6,8 +6,8 @@
 <title>MD2PDF — Markdown 轉浮水印 PDF</title>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css" id="hljs-theme">
-<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/common.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css" id="hljs-theme">
+<script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
 <style id="dynamic-page-style"></style>
 <style>
   :root {
@@ -668,7 +668,7 @@
     white-space: nowrap;
   }
 
-  .md-body code {
+  .md-body :not(pre) > code {
     font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
     font-size: 0.88em;
     background: var(--doc-code-bg);
@@ -688,10 +688,12 @@
   }
 
   .md-body pre code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
     background: transparent !important;
-    padding: 0;
+    padding: 0 !important;
     font-size: 0.86em;
     line-height: 1.5;
+    display: block;
   }
 
   .md-body ul,
@@ -1227,8 +1229,8 @@ print(summarize([92.5, 88.0, 96.5]))
     // Switch highlight.js stylesheet for dark vs light theme
     const hljsCss =
       settings.theme === "dark"
-        ? "https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css"
-        : "https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css";
+        ? "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github-dark.min.css"
+        : "https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css";
     if (hljsThemeLink.href !== hljsCss) {
       hljsThemeLink.href = hljsCss;
     }
