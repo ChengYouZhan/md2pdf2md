@@ -7,7 +7,7 @@
 + Convert locally in your browser — zero uploads, zero leaks!
 ```
 
-**Live Demo:** https://chengyouzhan.github.io/md2pdf/
+**Live Demo:** https://chengyouzhan.github.io/md2pdf2md/
 
 ---
 
@@ -36,7 +36,7 @@
 
 ## Quick Usage
 
-1. Open [https://chengyouzhan.github.io/md2pdf/](https://chengyouzhan.github.io/md2pdf/) (or double-click `index.html` locally).
+1. Open [https://chengyouzhan.github.io/md2pdf2md/](https://chengyouzhan.github.io/md2pdf2md/) (or double-click `index.html` locally).
 2. Drag & drop a `.md` file onto the window, click **開啟 .md**, or edit directly on the left pane.
 3. Adjust theme, watermark, margins, and header/footer in the **⚙ 設定** panel (settings auto-save in `localStorage`).
 4. Click **匯出 PDF** → choose **Save as PDF** → enable **Background graphics** (背景圖形) → Save.
