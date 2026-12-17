@@ -1940,6 +1940,28 @@ print(summarize([92.5, 88.0, 96.5]))
     return inner;
   }
 
+  function serializeTableElement(tableEl) {
+    const theadRow = tableEl.querySelector("thead tr");
+    const headerCells = theadRow ? Array.from(theadRow.children) : [];
+    const colCount = headerCells.length;
+    if (colCount === 0) return "";
+
+    const aligns = headerCells.map((th) => {
+      const a = (th.getAttribute("align") || th.style.textAlign || "").toLowerCase();
+      if (a === "center") return ":---:";
+      if (a === "right") return "---:";
+      return ":---";
+    });
+    const headerLine = "| " + headerCells.map((c) => serializeInline(c, true).trim()).join(" | ") + " |";
+    const alignLine = "| " + aligns.join(" | ") + " |";
+    const bodyLines = Array.from(tableEl.querySelectorAll("tbody tr")).map((tr) => {
+      const cells = Array.from(tr.children).map((td) => serializeInline(td, true).trim());
+      while (cells.length < colCount) cells.push("");
+      return "| " + cells.slice(0, colCount).join(" | ") + " |";
+    });
+    return [headerLine, alignLine, ...bodyLines].join("\n");
+  }
+
   function serializeList(listEl, indent = "") {
     const ordered = listEl.tagName === "OL";
     const lines = [];
@@ -1947,31 +1969,51 @@ print(summarize([92.5, 88.0, 96.5]))
     for (const li of listEl.querySelectorAll(":scope > li")) {
       const cb = li.querySelector(':scope > input[type="checkbox"]');
       const prefix = ordered ? `${num++}. ` : cb ? `- [${cb.checked ? "x" : " "}] ` : "- ";
+      const childIndent = indent + " ".repeat(prefix.length);
       let textPart = "";
-      const subLists = [];
+      const extraBlocks = [];
+
       for (const child of li.childNodes) {
-        if (child.nodeType === Node.ELEMENT_NODE && (child.tagName === "UL" || child.tagName === "OL")) {
-          subLists.push(child);
-        } else if (child.nodeType === Node.ELEMENT_NODE && child.tagName === "P") {
-          textPart += serializeInline(child);
+        if (child.nodeType === Node.ELEMENT_NODE) {
+          if (child.tagName === "UL" || child.tagName === "OL") {
+            extraBlocks.push(serializeList(child, childIndent));
+          } else if (child.tagName === "TABLE") {
+            const tbl = serializeTableElement(child);
+            if (tbl) {
+              extraBlocks.push("\n" + tbl.split("\n").map((l) => `${childIndent}${l}`).join("\n"));
+            }
+          } else if (child.tagName === "PRE") {
+            const codeEl = child.querySelector("code");
+            const langMatch = (codeEl?.className || "").match(/language-([\w-]+)/);
+            const lang = langMatch ? langMatch[1] : "";
+            const codeTxt = (codeEl ? codeEl.textContent : child.textContent).replace(/\n$/, "");
+            const fence = codeTxt.includes("```") ? "````" : "```";
+            const block = `${fence}${lang}\n${codeTxt}\n${fence}`;
+            extraBlocks.push(block.split("\n").map((l) => `${childIndent}${l}`).join("\n"));
+          } else if (child.tagName === "P") {
+            textPart += serializeInline(child);
+          } else {
+            textPart += serializeInline(child);
+          }
         } else {
           textPart += serializeInline(child);
         }
       }
       lines.push(`${indent}${prefix}${textPart.trim()}`);
-      for (const sub of subLists) {
-        lines.push(serializeList(sub, indent + "  "));
+      for (const extra of extraBlocks) {
+        lines.push(extra);
       }
     }
     return lines.join("\n");
   }
 
-  function serializeTableFromBlockIdx(blockIdx) {
+  function serializeTableFromBlockIdx(blockIdx, activeTableEl = null) {
     // Collect all chunks of this table across all pages
     const tables = Array.from(pagesStage.querySelectorAll(`table[data-block-idx="${blockIdx}"]`));
     if (tables.length === 0) return null;
 
-    const firstTheadRow = tables[0].querySelector("thead tr");
+    const headerSource = activeTableEl && tables.includes(activeTableEl) ? activeTableEl : tables[0];
+    const firstTheadRow = headerSource.querySelector("thead tr");
     const headerCells = firstTheadRow ? Array.from(firstTheadRow.children) : [];
     const colCount = headerCells.length;
     if (colCount === 0) return null;
@@ -1987,10 +2029,12 @@ print(summarize([92.5, 88.0, 96.5]))
     const alignLine = "| " + aligns.join(" | ") + " |";
 
     const rowMap = new Map();
+    let fallbackIdx = 0;
     for (const tbl of tables) {
       const bodyRows = tbl.querySelectorAll("tbody tr");
       for (const tr of bodyRows) {
-        const rIdx = Number(tr.dataset.rowIndex);
+        const parsedIdx = tr.dataset.rowIndex !== undefined ? Number(tr.dataset.rowIndex) : NaN;
+        const rIdx = Number.isNaN(parsedIdx) ? fallbackIdx++ : parsedIdx;
         if (!rowMap.has(rIdx)) {
           const cells = Array.from(tr.children).map((td) => serializeInline(td, true).trim());
           while (cells.length < colCount) cells.push("");
@@ -2013,7 +2057,7 @@ print(summarize([92.5, 88.0, 96.5]))
     const tag = blockEl.tagName;
 
     if (tag === "TABLE") {
-      const tblMd = serializeTableFromBlockIdx(idx);
+      const tblMd = serializeTableFromBlockIdx(idx, blockEl);
       return tblMd !== null ? tblMd.trimEnd() + trailingNl : origRaw;
     }
 
@@ -2065,6 +2109,25 @@ print(summarize([92.5, 88.0, 96.5]))
     const nextMd = tokens.map((t) => t.raw).join("");
     mdInput.value = nextMd;
     wordCount.textContent = `${nextMd.replace(/\s+/g, "").length} 字`;
+  }
+
+  function finalizeBlockEditOnBlur(blockEl) {
+    clearTimeout(syncTimer);
+    const idx = Number(blockEl.dataset.blockIdx);
+    if (Number.isNaN(idx) || !tokens[idx]) return;
+
+    const updated = serializeBlockElement(blockEl);
+    tokens[idx].raw = updated;
+    const nextMd = tokens.map((t) => t.raw).join("");
+    mdInput.value = nextMd;
+    wordCount.textContent = `${nextMd.replace(/\s+/g, "").length} 字`;
+    pushHistory(nextMd);
+
+    // Only re-paginate if the page actually overflowed, so clicking another cell/block never resets focus!
+    const pageBody = blockEl.closest(".page-body");
+    if (pageBody && pageBody.scrollHeight > pageBody.clientHeight + 2) {
+      paginateAndRender();
+    }
   }
 
   // ===== Render & Paginate =====
@@ -2396,14 +2459,7 @@ print(summarize([92.5, 88.0, 96.5]))
           syncTimer = setTimeout(() => syncBlockWithoutRerender(block), 120);
         });
         block.addEventListener("blur", () => {
-          clearTimeout(syncTimer);
-          const idx = Number(block.dataset.blockIdx);
-          if (!tokens[idx]) return;
-          const updated = serializeBlockElement(block);
-          if (updated !== tokens[idx].raw) {
-            tokens[idx].raw = updated;
-            commitTokensToMarkdown(true);
-          }
+          finalizeBlockEditOnBlur(block);
         });
 
         // Task list checkbox toggle
@@ -2475,19 +2531,7 @@ print(summarize([92.5, 88.0, 96.5]))
           });
 
           cell.addEventListener("blur", () => {
-            clearTimeout(syncTimer);
-            if (!tokens[blockIdx]) return;
-            const updated = serializeBlockElement(block);
-            if (updated !== tokens[blockIdx].raw) {
-              tokens[blockIdx].raw = updated;
-              // Delay re-pagination slightly so clicking another cell or toolbar works smoothly
-              setTimeout(() => {
-                const active = document.activeElement;
-                if (!active || !active.closest(`table[data-block-idx="${blockIdx}"]`)) {
-                  commitTokensToMarkdown(true);
-                }
-              }, 160);
-            }
+            finalizeBlockEditOnBlur(block);
           });
         });
       }
