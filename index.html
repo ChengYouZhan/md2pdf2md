@@ -467,7 +467,7 @@
   }
 
   .workspace.mode-preview {
-    grid-template-columns: 0 1fr;
+    grid-template-columns: 1fr;
   }
 
   .workspace.mode-preview .editor-pane {
@@ -475,7 +475,7 @@
   }
 
   .workspace.mode-editor {
-    grid-template-columns: 1fr 0;
+    grid-template-columns: 1fr;
   }
 
   .workspace.mode-editor .preview-pane {
@@ -827,7 +827,7 @@
 
   <div class="actions">
     <input id="file-picker" type="file" accept=".md,.markdown,.txt" hidden>
-    <button class="btn btn-secondary" id="btn-settings">⚙ 設定</button>
+    <button class="btn btn-secondary active" id="btn-settings">⚙ 設定</button>
     <button class="btn btn-secondary" id="btn-open">開啟 .md</button>
     <button class="btn btn-primary" id="btn-export">匯出 PDF</button>
   </div>
@@ -835,7 +835,7 @@
 
 <div class="main-container">
   <!-- Collapsible Settings Panel -->
-  <aside class="settings-drawer collapsed" id="settings-drawer">
+  <aside class="settings-drawer" id="settings-drawer">
     <div class="drawer-header">
       <span>⚙ 文件與浮水印設定</span>
       <button class="btn-close-drawer" id="btn-close-drawer" title="收合設定">✕</button>
@@ -1539,7 +1539,11 @@ print(summarize([92.5, 88.0, 96.5]))
   });
 
   // Init
+  if (window.innerWidth <= 1180) {
+    setDrawerOpen(false);
+  }
   mdInput.value = SAMPLE_MD;
+  renderMarkdown();
   syncInputsFromSettings();
   applyAll();
 </script>
