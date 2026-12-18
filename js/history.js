@@ -1,3 +1,4 @@
+import { state } from "./state.js";
 import { btnRedo, btnUndo, mdInput } from "./dom.js";
 import { paginateAndRender } from "./render/paginate.js";
 
@@ -22,6 +23,7 @@ export function updateUndoRedoButtons() {
 }
 
 export function doUndo() {
+  state.pinnedBlockIdx = null; // blocks may shift
   if (history.index <= 0) return;
   history.index--;
   mdInput.value = history.stack[history.index];
@@ -30,6 +32,7 @@ export function doUndo() {
 }
 
 export function doRedo() {
+  state.pinnedBlockIdx = null; // blocks may shift
   if (history.index >= history.stack.length - 1) return;
   history.index++;
   mdInput.value = history.stack[history.index];

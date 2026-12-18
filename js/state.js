@@ -26,5 +26,6 @@ export const state = {
   activeTableCell: null, // { blockIdx, rowIndex, colIndex }
   insertAfterIdx: null, // token index to insert after (-1 = append at end)
   hideBarTimer: null,
+  pinnedBlockIdx: null, // block the user clicked: the block bar stays on it
   rendering: false, // true while the preview DOM is being replaced
 };

@@ -124,10 +124,61 @@ function cancelPendingSwitch() {
   pendingSwitch = null;
 }
 
+// ===== Pinning =====
+// Clicking a block pins the bar to it: hovering other blocks no longer moves the bar,
+// it survives re-renders (e.g. after changing alignment), and it follows scrolling.
+// Clicking outside the preview blocks, or Esc, unpins.
+
+function pinnedBlockEl() {
+  if (state.pinnedBlockIdx === null) return null;
+  const active = document.activeElement?.closest?.(`#pages-stage [data-block-idx="${state.pinnedBlockIdx}"]`);
+  return active || pagesStage.querySelector(`[data-block-idx="${state.pinnedBlockIdx}"]`);
+}
+
+function markPinned() {
+  pagesStage.querySelectorAll(".block-pinned").forEach((b) => b.classList.remove("block-pinned"));
+  if (state.pinnedBlockIdx === null) return;
+  pagesStage
+    .querySelectorAll(`[data-block-idx="${state.pinnedBlockIdx}"]`)
+    .forEach((b) => b.classList.add("block-pinned"));
+}
+
+export function pinBlockBar(blockEl) {
+  state.pinnedBlockIdx = Number(blockEl.dataset.blockIdx);
+  cancelPendingSwitch();
+  clearTimeout(state.hideBarTimer);
+  markPinned();
+  showBlockBarFor(blockEl);
+}
+
+export function unpinBlockBar() {
+  state.pinnedBlockIdx = null;
+  markPinned();
+}
+
+/** After a re-render or scroll: put the bar back on the pinned block (if it still exists). */
+export function restorePinnedBlockBar() {
+  if (state.pinnedBlockIdx === null) return;
+  const el = state.editMode ? pinnedBlockEl() : null;
+  if (!el) {
+    unpinBlockBar();
+    return;
+  }
+  markPinned();
+  showBlockBarFor(el);
+}
+
 /** Pointer entered a block: show its bar now, or after a short delay if another block's bar is up. */
 export function hoverBlockBar(blockEl) {
   clearTimeout(state.hideBarTimer);
   cancelPendingSwitch();
+  if (state.pinnedBlockIdx !== null) {
+    // Pinned: other blocks never take the bar over.
+    if (Number(blockEl.dataset.blockIdx) === state.pinnedBlockIdx && !blockBar.classList.contains("visible")) {
+      showBlockBarFor(blockEl);
+    }
+    return;
+  }
   const showing = blockBar.classList.contains("visible");
   if (!showing || blockBar.dataset.forIdx === blockEl.dataset.blockIdx) {
     showBlockBarFor(blockEl);
@@ -150,6 +201,7 @@ export function leaveBlockBarTarget(blockEl) {
 
 export function scheduleHideBlockBar() {
   clearTimeout(state.hideBarTimer);
+  if (state.pinnedBlockIdx !== null) return;
   state.hideBarTimer = setTimeout(() => {
     if (!blockBar.matches(":hover") && !blockBar.contains(document.activeElement)) {
       blockBar.classList.remove("visible");
@@ -167,6 +219,27 @@ export function hideFloatingBars() {
 }
 
 export function initBlockBar() {
+  // Click a block to pin the bar to it; click elsewhere (or Esc) to release it.
+  pagesStage.addEventListener("mousedown", (e) => {
+    if (!state.editMode) return;
+    const blockEl = e.target.closest("[data-block-idx]");
+    if (blockEl) pinBlockBar(blockEl);
+  });
+  document.addEventListener("mousedown", (e) => {
+    if (state.pinnedBlockIdx === null) return;
+    const t = e.target;
+    if (!t.closest) return;
+    if (t.closest("#pages-stage [data-block-idx], #block-bar, #inline-bar, #insert-menu, #img-resize-handle")) return;
+    unpinBlockBar();
+    blockBar.classList.remove("visible");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.pinnedBlockIdx !== null) {
+      unpinBlockBar();
+      blockBar.classList.remove("visible");
+    }
+  });
+
   blockBar.addEventListener("mouseenter", () => {
     clearTimeout(state.hideBarTimer);
     cancelPendingSwitch(); // reached the bar: keep it for its current block

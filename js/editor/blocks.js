@@ -21,6 +21,7 @@ export function moveBlock(idx, delta) {
   const swapPos = pos + delta;
   if (pos < 0 || swapPos < 0 || swapPos >= nonSpace.length) return;
   const otherIdx = nonSpace[swapPos];
+  if (state.pinnedBlockIdx === idx) state.pinnedBlockIdx = otherIdx; // the bar follows the moved block
   const tmp = state.tokens[idx].raw;
   state.tokens[idx].raw = state.tokens[otherIdx].raw;
   state.tokens[otherIdx].raw = tmp;
@@ -36,6 +37,7 @@ export function duplicateBlock(idx) {
 
 export function deleteBlock(idx) {
   if (!state.tokens[idx]) return;
+  state.pinnedBlockIdx = null;
   state.tokens.splice(idx, 1);
   if (state.tokens[idx] && state.tokens[idx].type === "space") {
     state.tokens.splice(idx, 1);
@@ -59,6 +61,7 @@ export function openInsertMenu(afterIdx, anchorRect) {
  * index appends at the end of the document.
  */
 export function insertMarkdownAfter(afterIdx, template) {
+  state.pinnedBlockIdx = null; // indexes shift
   if (afterIdx === INSERT_AT_START) {
     const first = state.tokens.findIndex((t) => t.type !== "space");
     const at = first === -1 ? state.tokens.length : first;

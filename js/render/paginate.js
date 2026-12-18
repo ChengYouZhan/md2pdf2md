@@ -1,4 +1,5 @@
 import { mdInput, measureSandbox, pageCountBadge, pagesStage, previewPane, wordCount } from "../dom.js";
+import { restorePinnedBlockBar } from "../editor/block-bar.js";
 import { openInsertMenu } from "../editor/blocks.js";
 import { refreshEmbed } from "../pdf/embed.js";
 import { attachEditableHandlers } from "../editor/wysiwyg.js";
@@ -323,6 +324,7 @@ export function paginateAndRender() {
 
   pageCountBadge.textContent = `共 ${totalPages} 頁`;
   fitPreviewZoom();
+  restorePinnedBlockBar();
   reflowWhenLoaded(pendingImages, paginateAndRender);
   document.dispatchEvent(new CustomEvent("md:rendered"));
 }

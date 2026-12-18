@@ -80,7 +80,8 @@
     display: none !important;
   }
 
-  .md-body img.img-resize-target {
+  .md-body img.img-resize-target,
+  .block-pinned {
     outline: none !important;
   }
 

@@ -1,5 +1,5 @@
 import { blockBar, btnEditMode, btnRedo, btnUndo, el, inlineBar, mdInput, previewPane, workspace } from "../dom.js";
-import { hideFloatingBars } from "../editor/block-bar.js";
+import { hideFloatingBars, restorePinnedBlockBar, unpinBlockBar } from "../editor/block-bar.js";
 import { doRedo, doUndo, pushHistory } from "../history.js";
 import { fitPreviewZoom, paginateAndRender } from "../render/paginate.js";
 import { state } from "../state.js";
@@ -31,6 +31,7 @@ export function initToolbar() {
   // Edit mode toggle
   btnEditMode.addEventListener("click", () => {
     state.editMode = !state.editMode;
+    unpinBlockBar();
     btnEditMode.textContent = state.editMode ? "✏️ 互動編輯：開" : "👁 唯讀預覽";
     btnEditMode.className = state.editMode ? "btn btn-edit-on" : "btn btn-secondary";
     previewPane.classList.toggle("edit-enabled", state.editMode);
@@ -62,9 +63,12 @@ export function initToolbar() {
   window.addEventListener("resize", () => {
     hideFloatingBars();
     fitPreviewZoom();
+    restorePinnedBlockBar();
   });
   previewPane.addEventListener("scroll", () => {
-    blockBar.classList.remove("visible");
     inlineBar.classList.remove("visible");
+    // A pinned bar follows its block; an unpinned (hover) bar just goes away.
+    if (state.pinnedBlockIdx !== null) restorePinnedBlockBar();
+    else blockBar.classList.remove("visible");
   });
 }

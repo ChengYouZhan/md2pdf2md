@@ -317,3 +317,10 @@ body.img-resizing * {
   cursor: nwse-resize !important;
   user-select: none !important;
 }
+
+/* Block the user clicked: the block bar is pinned to it */
+.edit-enabled #pages-stage .block-pinned {
+  outline: 2px solid rgba(37, 99, 235, 0.45);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
