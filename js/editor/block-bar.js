@@ -101,14 +101,51 @@ export function showBlockBarFor(blockEl) {
   `;
 
   blockBar.innerHTML = html;
+  blockBar.dataset.forIdx = String(idx);
   blockBar.classList.add("visible");
 
   const rect = blockEl.getBoundingClientRect();
   const barRect = blockBar.getBoundingClientRect();
-  const top = Math.max(54, rect.top - barRect.height - 4);
+  // Sit right on the block's top edge: a gap would be hovered on the way up.
+  const top = Math.max(54, rect.top - barRect.height + 2);
   const left = Math.min(window.innerWidth - barRect.width - 12, Math.max(12, rect.right - barRect.width));
   blockBar.style.top = `${top}px`;
   blockBar.style.left = `${left}px`;
+}
+
+// The bar floats above its block, so on the way up to it the pointer crosses the block
+// above, and switching at once made the bar jump away before it could be reached. While a
+// bar is showing, another block takes it over only after the pointer rests there briefly.
+const SWITCH_DELAY = 250;
+let pendingSwitch = null; // { blockEl, timer }
+
+function cancelPendingSwitch() {
+  if (pendingSwitch) clearTimeout(pendingSwitch.timer);
+  pendingSwitch = null;
+}
+
+/** Pointer entered a block: show its bar now, or after a short delay if another block's bar is up. */
+export function hoverBlockBar(blockEl) {
+  clearTimeout(state.hideBarTimer);
+  cancelPendingSwitch();
+  const showing = blockBar.classList.contains("visible");
+  if (!showing || blockBar.dataset.forIdx === blockEl.dataset.blockIdx) {
+    showBlockBarFor(blockEl);
+    return;
+  }
+  pendingSwitch = {
+    blockEl,
+    timer: setTimeout(() => {
+      pendingSwitch = null;
+      if (blockEl.isConnected && blockEl.matches(":hover") && !blockBar.matches(":hover")) showBlockBarFor(blockEl);
+    }, SWITCH_DELAY),
+  };
+}
+
+/** Pointer left a block. */
+export function leaveBlockBarTarget(blockEl) {
+  if (pendingSwitch && pendingSwitch.blockEl === blockEl) cancelPendingSwitch();
+  scheduleHideBlockBar();
 }
 
 export function scheduleHideBlockBar() {
@@ -121,6 +158,7 @@ export function scheduleHideBlockBar() {
 }
 
 export function hideFloatingBars() {
+  cancelPendingSwitch();
   blockBar.classList.remove("visible");
   inlineBar.classList.remove("visible");
   insertMenu.classList.remove("visible");
@@ -129,7 +167,10 @@ export function hideFloatingBars() {
 }
 
 export function initBlockBar() {
-  blockBar.addEventListener("mouseenter", () => clearTimeout(state.hideBarTimer));
+  blockBar.addEventListener("mouseenter", () => {
+    clearTimeout(state.hideBarTimer);
+    cancelPendingSwitch(); // reached the bar: keep it for its current block
+  });
   blockBar.addEventListener("mouseleave", scheduleHideBlockBar);
 
   const applyWidthInput = (input) => {

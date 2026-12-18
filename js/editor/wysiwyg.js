@@ -1,5 +1,5 @@
 import { pagesStage } from "../dom.js";
-import { scheduleHideBlockBar, showBlockBarFor } from "./block-bar.js";
+import { hoverBlockBar, leaveBlockBarTarget, showBlockBarFor } from "./block-bar.js";
 import { openCodeBlockEditor } from "./code-block.js";
 import { serializeBlockElement } from "./serialize.js";
 import { commitTokensToMarkdown, finalizeBlockEditOnBlur, markBlockDirty, syncBlockWithoutRerender } from "./sync.js";
@@ -16,11 +16,10 @@ export function attachEditableHandlers() {
     // Hover bar trigger
     block.addEventListener("mouseenter", () => {
       if (!state.editMode) return;
-      clearTimeout(state.hideBarTimer);
-      showBlockBarFor(block);
+      hoverBlockBar(block);
     });
     block.addEventListener("mouseleave", () => {
-      scheduleHideBlockBar();
+      leaveBlockBarTarget(block);
     });
 
     // Editable text blocks (Headings, Paragraphs, Blockquotes, Lists)
