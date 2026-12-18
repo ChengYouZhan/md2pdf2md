@@ -2,6 +2,7 @@ import { CODE_LANGS } from "../config.js";
 import { blockBar, inlineBar, insertMenu, pagesStage } from "../dom.js";
 import { deleteBlock, duplicateBlock, moveBlock, openInsertMenu } from "./blocks.js";
 import { openCodeBlockEditor } from "./code-block.js";
+import { hideGapInsert } from "./gap-insert.js";
 import { commitTokensToMarkdown } from "./sync.js";
 import { modifyTable } from "./table.js";
 import { state } from "../state.js";
@@ -52,9 +53,12 @@ export function showBlockBarFor(blockEl) {
     `;
   }
 
-  // Universal block actions: Insert below, Move Up, Move Down, Duplicate, Delete
+  // Universal block actions. With a mouse, inserting is done from the line between
+  // blocks (gap-insert.js); touch devices have no hover, so keep "＋" here for them.
+  if (!window.matchMedia("(hover: hover)").matches) {
+    html += `<button type="button" data-act="insert-below" title="在下方新增區塊">＋</button>`;
+  }
   html += `
-    <button type="button" data-act="insert-below" title="在下方新增區塊">＋</button>
     <button type="button" data-act="move-up" title="上移">↑</button>
     <button type="button" data-act="move-down" title="下移">↓</button>
     <button type="button" data-act="duplicate" title="複製區塊">⧉</button>
@@ -85,6 +89,7 @@ export function hideFloatingBars() {
   blockBar.classList.remove("visible");
   inlineBar.classList.remove("visible");
   insertMenu.classList.remove("visible");
+  hideGapInsert();
 }
 
 export function initBlockBar() {

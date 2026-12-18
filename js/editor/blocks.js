@@ -4,6 +4,9 @@ import { commitTokensToMarkdown } from "./sync.js";
 import { state } from "../state.js";
 
 // ===== Block Reorder / Duplicate / Delete / Insert =====
+// Insert positions are "after token index N"; -1 appends at the end of the document.
+export const INSERT_AT_START = -2;
+
 export function getNonSpaceIndices() {
   const list = [];
   state.tokens.forEach((t, i) => {
@@ -57,7 +60,11 @@ export function initInsertMenu() {
     const template = INSERT_TEMPLATES[btn.dataset.insert];
     if (!template) return;
 
-    if (state.insertAfterIdx === -1 || state.insertAfterIdx === null || !state.tokens[state.insertAfterIdx]) {
+    if (state.insertAfterIdx === INSERT_AT_START) {
+      const first = state.tokens.findIndex((t) => t.type !== "space");
+      const at = first === -1 ? state.tokens.length : first;
+      state.tokens.splice(at, 0, { type: "paragraph", raw: template + "\n" });
+    } else if (state.insertAfterIdx === -1 || state.insertAfterIdx === null || !state.tokens[state.insertAfterIdx]) {
       const prefix = mdInput.value.endsWith("\n\n") ? "" : mdInput.value.endsWith("\n") ? "\n" : "\n\n";
       state.tokens.push({ type: "space", raw: prefix }, { type: "paragraph", raw: template });
     } else {
@@ -70,7 +77,7 @@ export function initInsertMenu() {
 
   // Close insert menu on outside click
   document.addEventListener("click", (e) => {
-    if (!e.target.closest("#insert-menu") && !e.target.closest(".bottom-add-btn") && !e.target.closest("#block-bar")) {
+    if (!e.target.closest("#insert-menu") && !e.target.closest(".bottom-add-btn") && !e.target.closest("#block-bar") && !e.target.closest("#gap-insert")) {
       insertMenu.classList.remove("visible");
     }
   });

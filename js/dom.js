@@ -20,3 +20,4 @@ export const dropOverlay = el("drop-overlay");
 export const blockBar = el("block-bar");
 export const inlineBar = el("inline-bar");
 export const insertMenu = el("insert-menu");
+export const gapInsert = el("gap-insert");
