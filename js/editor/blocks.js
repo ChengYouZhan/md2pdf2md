@@ -67,8 +67,10 @@ export function insertMarkdownAfter(afterIdx, template) {
     const prefix = mdInput.value.endsWith("\n\n") ? "" : mdInput.value.endsWith("\n") ? "\n" : "\n\n";
     state.tokens.push({ type: "space", raw: prefix }, { type: "paragraph", raw: template });
   } else {
-    const needsGap = !state.tokens[afterIdx].raw.endsWith("\n\n");
-    const gap = needsGap ? "\n" : "";
+    // marked leaves paragraph newlines to the following space token, so a block's raw may end
+    // with no newline at all; pad to a blank line or the new block merges into the previous one.
+    const prevRaw = state.tokens[afterIdx].raw;
+    const gap = prevRaw.endsWith("\n\n") ? "" : prevRaw.endsWith("\n") ? "\n" : "\n\n";
     state.tokens.splice(afterIdx + 1, 0, { type: "space", raw: gap }, { type: "paragraph", raw: template + "\n" });
   }
   commitTokensToMarkdown(true);
