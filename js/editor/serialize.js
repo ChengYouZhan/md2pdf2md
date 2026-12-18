@@ -18,6 +18,15 @@ export function serializeInline(node, inTableCell = false) {
     return node.dataset.rawMath;
   }
   if (tag === "BR") return inTableCell ? "<br>" : "\n";
+  if (tag === "IMG") {
+    // Always write the project path back, never the transient blob: URL.
+    const src = node.dataset.asset || node.getAttribute("src") || "";
+    if (!src) return "";
+    const alt = (node.getAttribute("alt") || "").replace(/[[\]]/g, "");
+    const title = node.getAttribute("title");
+    const titlePart = title && !node.classList.contains("img-missing") ? ` "${title.replace(/"/g, "'")}"` : "";
+    return `![${alt}](${src}${titlePart})`;
+  }
 
   let inner = "";
   for (const child of node.childNodes) {

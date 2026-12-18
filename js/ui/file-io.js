@@ -1,25 +1,76 @@
+import { clearAssets, isImageFile } from "../assets.js";
+import { DEFAULTS } from "../config.js";
 import { dropOverlay, el, fileLabel, filePicker, mdInput } from "../dom.js";
+import { insertDroppedImages } from "../editor/image-insert.js";
 import { pushHistory } from "../history.js";
+import { buildProject, isProjectFile, openProjectBytes, PROJECT_EXT, saveProjectFile } from "../project/mdproject.js";
 import { paginateAndRender } from "../render/paginate.js";
 import { state } from "../state.js";
+import { applyAll, syncInputsFromSettings } from "./settings-panel.js";
+
+function setDocument(markdown, displayName, baseName) {
+  mdInput.value = markdown;
+  state.currentFileName = baseName;
+  document.title = baseName || "MD2PDF2MD";
+  fileLabel.textContent = `目前檔案：${displayName}`;
+  pushHistory(mdInput.value);
+}
 
 export function loadFile(file) {
   if (!file) return;
+  if (isProjectFile(file)) {
+    openProject(file);
+    return;
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
-    mdInput.value = e.target.result;
-    state.currentFileName = file.name.replace(/\.(md|markdown|txt)$/i, "");
-    document.title = state.currentFileName;
-    fileLabel.textContent = `目前檔案：${file.name}`;
-    pushHistory(mdInput.value);
+    // A plain .md starts a new document: images from a previous project no longer apply.
+    clearAssets();
+    setDocument(e.target.result, file.name, file.name.replace(/\.(md|markdown|txt)$/i, ""));
     paginateAndRender();
   };
   reader.readAsText(file, "utf-8");
 }
 
+export async function openProject(file) {
+  try {
+    const result = await openProjectBytes(await file.arrayBuffer());
+    state.settings = { ...DEFAULTS, ...result.settings };
+    const baseName = file.name.slice(0, -PROJECT_EXT.length) || result.title;
+    setDocument(result.markdown, file.name, baseName);
+    syncInputsFromSettings();
+    applyAll(); // applies theme/page vars, re-renders and persists settings
+    if (result.warnings.length) alert(result.warnings.join("\n"));
+  } catch (err) {
+    console.error(err);
+    alert(`無法開啟專案：${err.message || err}`);
+  }
+}
+
+export async function saveProject() {
+  const btn = el("btn-save-project");
+  btn.disabled = true;
+  try {
+    const firstH1 = mdInput.value.match(/^#\s+(.+)$/m);
+    const title = state.currentFileName || (firstH1 ? firstH1[1].trim() : "document");
+    const bytes = await buildProject({ markdown: mdInput.value, settings: state.settings, title });
+    const savedAs = await saveProjectFile(bytes, title);
+    if (savedAs) fileLabel.textContent = `已儲存：${savedAs}`;
+  } catch (err) {
+    console.error(err);
+    alert(`儲存專案失敗：${err.message || err}`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 export function initFileIO() {
   el("btn-open").addEventListener("click", () => filePicker.click());
-  filePicker.addEventListener("change", (e) => loadFile(e.target.files[0]));
+  filePicker.addEventListener("change", (e) => {
+    loadFile(e.target.files[0]);
+    filePicker.value = ""; // allow re-opening the same file
+  });
+  el("btn-save-project").addEventListener("click", saveProject);
 
   // Drag & Drop
   let dragDepth = 0;
@@ -40,8 +91,15 @@ export function initFileIO() {
     e.preventDefault();
     dragDepth = 0;
     dropOverlay.classList.remove("active");
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      loadFile(e.dataTransfer.files[0]);
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (files.length === 0) return;
+    const images = files.filter(isImageFile);
+    if (images.length === files.length) {
+      // The overlay covers the page while dragging; find what is underneath the pointer.
+      const target = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+      insertDroppedImages(images, target);
+      return;
     }
+    loadFile(files.find((f) => !isImageFile(f)));
   });
 }

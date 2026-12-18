@@ -1,5 +1,6 @@
 import { mdInput } from "./dom.js";
 import { initBlockBar } from "./editor/block-bar.js";
+import { initImageInsert } from "./editor/image-insert.js";
 import { initInsertMenu } from "./editor/blocks.js";
 import { initInlineBar } from "./editor/inline-bar.js";
 import { initJumpFlash } from "./editor/jump.js";
@@ -15,6 +16,7 @@ marked.setOptions({ gfm: true, breaks: false });
 initJumpFlash();
 initBlockBar();
 initInsertMenu();
+initImageInsert();
 initInlineBar();
 initToolbar();
 initSettingsPanel();
