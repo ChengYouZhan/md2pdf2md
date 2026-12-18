@@ -1,22 +1,36 @@
 // PDF -> Markdown: lossless when the PDF carries our embedded source,
-// otherwise best-effort structure recovery from the text layer.
+// otherwise best-effort structure recovery from the text layer, plus its images.
 import { decodeEmbedded } from "./embed.js";
 import { extractPdf } from "./extract.js";
 import { pagesToMarkdown } from "./heuristics.js";
 
-export async function importPdf(file, onProgress) {
-  const data = new Uint8Array(await file.arrayBuffer());
-  const { pages, fullText } = await extractPdf(data, onProgress);
+export { ImportCancelled, loadPdfjs } from "./extract.js";
 
-  const embedded = await decodeEmbedded(fullText);
+const PRINTED_AS_IMAGE = /microsoft.{0,4}print to pdf/i;
+
+/**
+ * Returns { md, report, settings?, images } where `images` are [{ id, blob, name }]
+ * referenced in md as pdf-image:<id> (see pdfImageRef). Nothing is changed in the app here.
+ */
+export async function importPdf(file, onProgress, signal = {}) {
+  const data = new Uint8Array(await file.arrayBuffer());
+  let embedded = null;
+  const { pages, images, imageStats, producer } = await extractPdf(data, onProgress, signal, async (fullText) => {
+    embedded = await decodeEmbedded(fullText);
+    return !embedded; // our own PDFs carry the source: no need to rasterize anything
+  });
+
   if (embedded) {
     return {
       md: embedded.md,
       settings: embedded.settings,
+      images: [],
       report: { mode: "lossless", pages: pages.length, notes: [] },
     };
   }
-  return pagesToMarkdown(pages);
+  const printedAsImage = PRINTED_AS_IMAGE.test(producer) && pages.every((p) => !p.hasText);
+  const { md, report } = pagesToMarkdown(pages, images, { imageStats, printedAsImage });
+  return { md, report, images };
 }
 
 export function describePdfError(err) {

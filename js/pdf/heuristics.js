@@ -344,7 +344,14 @@ function stripItemsPrefix(items) {
   return out;
 }
 
-export function pagesToMarkdown(pages) {
+/** Placeholder target for an extracted image; the importer swaps in the asset path. */
+export const pdfImageRef = (id) => `pdf-image:${id}`;
+
+/**
+ * @param pages   from extractPdf
+ * @param images  extracted images [{ id, page, top, whole, name }], placed by position
+ */
+export function pagesToMarkdown(pages, images = [], extra = {}) {
   const stats = { watermarkItems: 0, tinyItems: 0, headerFooterLines: 0 };
   const report = {
     mode: "heuristic",
@@ -352,6 +359,8 @@ export function pagesToMarkdown(pages) {
     counts: { headings: 0, paragraphs: 0, listItems: 0, tables: 0, codeBlocks: 0, links: 0 },
     dropped: stats,
     images: 0,
+    importedImages: 0,
+    pageImages: [],
     scannedPages: [],
     notes: [],
   };
@@ -364,10 +373,43 @@ export function pagesToMarkdown(pages) {
     if (pagesLines[i].length === 0 && (p.imageCount || 0) > 0) report.scannedPages.push(i + 1);
   });
 
+  // Images in reading order: (page, top). Each is emitted right before the first line below it.
+  const pending = [...images].sort((a, b) => a.page - b.page || a.top - b.top || a.x0 - b.x0);
+  report.importedImages = pending.filter((im) => !im.whole).length;
+  report.pageImages = pending.filter((im) => im.whole).map((im) => im.page + 1);
+  const imageBlock = (im) => (im.whole ? `![第 ${im.page + 1} 頁](${pdfImageRef(im.id)})` : `![${im.name}](${pdfImageRef(im.id)})`);
+  const finishNotes = (md) => {
+    const r = report;
+    // Image notes go before the closing general note.
+    const generic = r.notes.length && r.notes[r.notes.length - 1].startsWith("顏色、字型") ? r.notes.pop() : null;
+    if (r.importedImages) r.notes.push(`已匯入 ${r.importedImages} 張圖片到資源（🖼），放在原本的位置附近；排列在同一行的圖片會變成上下排列。`);
+    if (r.pageImages.length) r.notes.push(`第 ${compactPages(r.pageImages)} 頁沒有文字層，已整頁轉成圖片匯入（約 150 dpi）。`);
+    const skipped = extra.imageStats || {};
+    const skippedParts = [];
+    if (skipped.tiny) skippedParts.push(`${skipped.tiny} 個小圖示`);
+    if (skipped.repeated) skippedParts.push(`${skipped.repeated} 個頁首頁尾重複圖片`);
+    if (skipped.background) skippedParts.push(`${skipped.background} 個整頁背景`);
+    if (skippedParts.length) r.notes.push(`已略過 ${skippedParts.join("、")}。`);
+    if (extra.printedAsImage) {
+      r.notes.push("這份 PDF 由「Microsoft Print to PDF」產生，文字被轉成了圖片，所以只能整頁以圖片匯入。若需要可編輯的文字，請用原始程式的「另存為 PDF／匯出 PDF」重新產生，或先做文字辨識（OCR）。");
+    }
+    if (generic) r.notes.push(generic);
+    return { md, report: r };
+  };
+
   const lines = pagesLines.flat();
   if (!lines.length) {
-    report.notes.push("找不到可擷取的文字。這份 PDF 可能是掃描影像，需要文字辨識（OCR），目前尚未支援。");
-    return { md: "", report };
+    if (!pending.length) {
+      report.notes.push("找不到可擷取的文字。這份 PDF 可能是掃描影像，需要文字辨識（OCR），目前尚未支援。");
+      return { md: "", report };
+    }
+    report.scannedPages = [];
+    const out = [];
+    pending.forEach((im, k) => {
+      if (k && im.whole) out.push("<!-- pagebreak -->");
+      out.push(imageBlock(im));
+    });
+    return finishNotes(out.join("\n\n") + "\n");
   }
 
   const body = detectBodySize(lines);
@@ -489,9 +531,23 @@ export function pagesToMarkdown(pages) {
     return { md, items: items.length, consumed: rows.length };
   }
 
+  const emitImagesBefore = (l) => {
+    while (pending.length && (l === null || pending[0].page < l.page || (pending[0].page === l.page && pending[0].top < l.top))) {
+      flushAll();
+      const im = pending.shift();
+      // A whole-page image stands for its own page.
+      if (im.whole && blocks.length) blocks.push("<!-- pagebreak -->");
+      blocks.push(imageBlock(im));
+      if (im.whole) blocks.push("<!-- pagebreak -->");
+    }
+  };
+
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    const prev = lines[i - 1];
+    const before = blocks.length;
+    emitImagesBefore(l);
+    // Nothing continues across an image (paragraphs, wrapped headings, lists).
+    const prev = blocks.length === before ? lines[i - 1] : null;
     const samePage = prev && prev.page === l.page;
     const gap = samePage ? l.baseline - prev.baseline : Infinity;
     const bigGap = gap > lineStep * 1.15;
@@ -591,15 +647,29 @@ export function pagesToMarkdown(pages) {
     }
   }
   flushAll();
+  emitImagesBefore(null);
+  while (blocks[blocks.length - 1] === "<!-- pagebreak -->") blocks.pop();
 
   const md = blocks.join("\n\n") + "\n";
   report.counts.links = (md.match(/\]\((https?:|mailto:)/g) || []).length;
 
   if (report.counts.tables) report.notes.push(`偵測到 ${report.counts.tables} 個表格：欄位是依文字對齊推測的，跨行的儲存格可能被拆開，請檢查。`);
-  if (report.images) report.notes.push(`PDF 內有 ${report.images} 張圖片未匯入（圖片需要 .mdproject 格式支援）。`);
+  report.scannedPages = report.scannedPages.filter((n) => !report.pageImages.includes(n));
   if (report.scannedPages.length) report.notes.push(`第 ${report.scannedPages.join("、")} 頁沒有文字層，可能是掃描影像，內容未擷取。`);
   if (stats.watermarkItems) report.notes.push(`已移除 ${stats.watermarkItems} 段旋轉文字（判定為浮水印）。`);
   if (stats.headerFooterLines) report.notes.push(`已移除 ${stats.headerFooterLines} 行頁首、頁尾或頁碼。`);
   report.notes.push("顏色、字型、精確位置與多欄排版無法以 Markdown 表達，已略過；多欄版面的閱讀順序可能錯亂。");
-  return { md, report };
+  return finishNotes(md);
+}
+
+/** [1,2,3,5] -> "1–3、5" */
+function compactPages(nums) {
+  const out = [];
+  for (let i = 0; i < nums.length; i++) {
+    let j = i;
+    while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+    out.push(j > i ? `${nums[i]}–${nums[j]}` : `${nums[i]}`);
+    i = j;
+  }
+  return out.join("、");
 }

@@ -297,6 +297,14 @@
 
 <div class="drop-overlay" id="drop-overlay">放開滑鼠以開啟 .md／.mdproject／.pdf，或插入圖片</div>
 
+<dialog class="pdf-progress" id="pdf-progress">
+  <h3>正在匯入 PDF</h3>
+  <p class="pp-file" id="pdf-progress-file"></p>
+  <div class="pp-track"><div class="pp-bar" id="pdf-progress-bar"></div></div>
+  <p class="pp-text" id="pdf-progress-text"></p>
+  <div class="pp-actions"><button type="button" id="pdf-progress-cancel">取消</button></div>
+</dialog>
+
 <dialog class="import-report" id="import-report">
   <div class="ir-body">
     <h3 id="import-report-title"></h3>

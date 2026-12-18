@@ -1,13 +1,15 @@
-import { clearAssets, isImageFile } from "../assets.js";
+import { addImageFile, clearAssets, isImageFile, referencedAssetPaths } from "../assets.js";
 import { DEFAULTS } from "../config.js";
 import { dropOverlay, el, fileLabel, filePicker, mdInput } from "../dom.js";
 import { ASSET_DRAG_TYPE, insertDroppedImages, insertExistingAsset } from "../editor/image-insert.js";
 import { pushHistory } from "../history.js";
-import { describePdfError, importPdf } from "../pdf/import.js";
+import { pdfImageRef } from "../pdf/heuristics.js";
+import { describePdfError, ImportCancelled, importPdf, loadPdfjs } from "../pdf/import.js";
 import { buildProject, isProjectFile, openProjectBytes, PROJECT_EXT, saveProjectFile } from "../project/mdproject.js";
 import { paginateAndRender } from "../render/paginate.js";
 import { state } from "../state.js";
 import { showImportReport } from "./import-report.js";
+import { closePdfProgress, openPdfProgress, setPdfProgress } from "./pdf-progress.js";
 import { applyAll, syncInputsFromSettings } from "./settings-panel.js";
 
 function isPdf(file) {
@@ -22,21 +24,48 @@ function setDocument(markdown, displayName, baseName) {
   pushHistory(mdInput.value);
 }
 
+/** Preload pdf.js as soon as a PDF might be coming (picker opened, PDF dragged in). */
+function warmUpPdfjs() {
+  loadPdfjs().catch(() => {}); // a failure is reported when the PDF is actually opened
+}
+
+let pdfBusy = false;
+
 async function loadPdf(file) {
-  const prevLabel = fileLabel.textContent;
-  fileLabel.textContent = `正在解析 PDF：${file.name}…`;
+  if (pdfBusy) return;
+  pdfBusy = true;
+  const signal = { cancelled: false };
+  openPdfProgress(file.name, () => (signal.cancelled = true));
   try {
-    const result = await importPdf(file, (p, n) => {
-      fileLabel.textContent = `正在解析 PDF：${file.name}（${p} / ${n} 頁）…`;
-    });
+    const result = await importPdf(
+      file,
+      (p) => setPdfProgress(p),
+      signal
+    );
+    if (signal.cancelled) throw new ImportCancelled();
     if (!result.md.trim() && result.report.mode !== "lossless") {
-      fileLabel.textContent = prevLabel;
+      closePdfProgress();
       showImportReport({ fileName: file.name, report: result.report });
       return;
     }
+    // Everything is extracted: only now touch the document.
     // An imported PDF starts a new document: images from a previous project no longer apply.
+    setPdfProgress({ phase: "assets" });
     clearAssets();
-    setDocument(result.md, file.name, file.name.replace(/\.pdf$/i, ""));
+    let md = result.md;
+    for (const im of result.images) {
+      const ext = im.blob.type === "image/jpeg" ? "jpg" : "png";
+      const path = await addImageFile(new File([im.blob], `${im.name}.${ext}`, { type: im.blob.type }));
+      md = md.split(`(${pdfImageRef(im.id)})`).join(`(${path})`);
+    }
+    if (result.report.mode === "lossless") {
+      const refs = referencedAssetPaths(md).size;
+      if (refs) {
+        result.report.notes.push(`文件引用了 ${refs} 張圖片，但 PDF 只保存文字原始碼，圖片無法還原；請改開啟當初的 .mdproject 專案檔取回圖片。`);
+      }
+    }
+    closePdfProgress();
+    setDocument(md, file.name, file.name.replace(/\.pdf$/i, ""));
     paginateAndRender();
     showImportReport({
       fileName: file.name,
@@ -50,8 +79,15 @@ async function loadPdf(file) {
         : null,
     });
   } catch (err) {
-    fileLabel.textContent = prevLabel;
+    closePdfProgress();
+    if (err instanceof ImportCancelled || signal.cancelled) {
+      fileLabel.textContent = `已取消匯入：${file.name}`;
+      return;
+    }
+    console.error(err);
     showImportReport({ fileName: file.name, error: describePdfError(err) });
+  } finally {
+    pdfBusy = false;
   }
 }
 
@@ -108,7 +144,10 @@ export async function saveProject() {
 }
 
 export function initFileIO() {
-  el("btn-open").addEventListener("click", () => filePicker.click());
+  el("btn-open").addEventListener("click", () => {
+    warmUpPdfjs();
+    filePicker.click();
+  });
   filePicker.addEventListener("change", (e) => {
     loadFile(e.target.files[0]);
     filePicker.value = ""; // allow re-opening the same file
@@ -121,6 +160,7 @@ export function initFileIO() {
   window.addEventListener("dragenter", (e) => {
     e.preventDefault();
     if (isAssetDrag(e)) return; // dragging a thumbnail from the asset panel: no file overlay
+    if (Array.from(e.dataTransfer?.items || []).some((it) => it.type === "application/pdf")) warmUpPdfjs();
     dragDepth++;
     dropOverlay.classList.add("active");
   });

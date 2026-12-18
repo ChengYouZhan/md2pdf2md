@@ -54,6 +54,7 @@ export function showImportReport({ fileName, report, error, onApplySettings }) {
       };
       notes.appendChild(li("這份 PDF 也記錄了當時的主題、浮水印與頁首頁尾設定，可以一併套用。"));
     }
+    for (const note of report.notes || []) notes.appendChild(li(note));
   } else {
     title.textContent = "已從 PDF 推測出 Markdown";
     summary.textContent =

@@ -11,6 +11,7 @@ import { SAMPLE_MD } from "./sample.js";
 import { initAssetsPanel } from "./ui/assets-panel.js";
 import { initFileIO } from "./ui/file-io.js";
 import { initImportReport } from "./ui/import-report.js";
+import { initPdfProgress } from "./ui/pdf-progress.js";
 import { applyAll, initSettingsPanel, setDrawerOpen, syncInputsFromSettings } from "./ui/settings-panel.js";
 import { initToolbar } from "./ui/toolbar.js";
 
@@ -29,6 +30,7 @@ initSettingsPanel();
 initFileIO();
 initAssetsPanel();
 initImportReport();
+initPdfProgress();
 
 // Init
 if (window.innerWidth <= 768) {
