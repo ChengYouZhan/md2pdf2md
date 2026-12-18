@@ -111,7 +111,7 @@ export function paginateAndRender() {
       return;
     }
 
-    const processed = preprocessBlockForRender(tok.raw);
+    const processed = preprocessBlockForRender(tok.raw, tok.type);
     const html = DOMPurify.sanitize(marked.parse(processed), {
       ADD_ATTR: ["disabled", "checked", "type", "class", "data-raw-math", "align"],
     });
