@@ -1,0 +1,61 @@
+/* ===== Print / PDF Export: 100% Clean Output ===== */
+@media print {
+  body {
+    background: var(--doc-bg) !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .toolbar,
+  .settings-drawer,
+  .drawer-backdrop,
+  .editor-pane,
+  .drop-overlay,
+  .measure-sandbox,
+  .floating-bar,
+  .insert-menu,
+  .bottom-add-btn,
+  .manual-pagebreak-badge {
+    display: none !important;
+  }
+
+  .edit-enabled [data-block-idx],
+  .edit-enabled [contenteditable="true"] {
+    outline: none !important;
+  }
+
+  .main-container,
+  .workspace,
+  .preview-pane {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  .pages-stage {
+    display: block !important;
+    gap: 0 !important;
+    zoom: 1 !important;
+    transform: none !important;
+  }
+
+  .pdf-page {
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    break-after: page;
+    page-break-after: always;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .pdf-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

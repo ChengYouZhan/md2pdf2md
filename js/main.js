@@ -1,0 +1,30 @@
+import { mdInput } from "./dom.js";
+import { initBlockBar } from "./editor/block-bar.js";
+import { initInsertMenu } from "./editor/blocks.js";
+import { initInlineBar } from "./editor/inline-bar.js";
+import { initJumpFlash } from "./editor/jump.js";
+import { pushHistory } from "./history.js";
+import { SAMPLE_MD } from "./sample.js";
+import { initFileIO } from "./ui/file-io.js";
+import { applyAll, initSettingsPanel, setDrawerOpen, syncInputsFromSettings } from "./ui/settings-panel.js";
+import { initToolbar } from "./ui/toolbar.js";
+
+// Entry point: wires up all modules and renders the initial document.
+marked.setOptions({ gfm: true, breaks: false });
+
+initJumpFlash();
+initBlockBar();
+initInsertMenu();
+initInlineBar();
+initToolbar();
+initSettingsPanel();
+initFileIO();
+
+// Init
+if (window.innerWidth <= 768) {
+  setDrawerOpen(false);
+}
+mdInput.value = SAMPLE_MD;
+pushHistory(SAMPLE_MD);
+syncInputsFromSettings();
+applyAll();

@@ -30,13 +30,46 @@
   - Tech Blue, Classic Mono, Executive Emerald, Warm Editorial, and Dark Dev (with matching syntax highlighting).
 - **GitHub Flavored Markdown (GFM)**:
   - Tables (auto-split across pages with repeated header), task-list checkboxes (`- [x]` / `- [ ]`), strikethrough, syntax highlighting (`highlight.js`, including `diff`), simple inline math/unit symbols, auto-generated Table of Contents (TOC), and manual page breaks (`<!-- pagebreak -->`).
-- **Zero Build Step**: Single `index.html` file — open locally or host directly on GitHub Pages.
+- **Zero Build Step**: Plain HTML + CSS + native ES Modules — no bundler, host directly on GitHub Pages.
 
 ---
 
 ## Quick Usage
 
-1. Open [https://chengyouzhan.github.io/md2pdf2md/](https://chengyouzhan.github.io/md2pdf2md/) (or double-click `index.html` locally).
+1. Open [https://chengyouzhan.github.io/md2pdf2md/](https://chengyouzhan.github.io/md2pdf2md/), or run it locally (see [Local Development](#local-development)).
 2. Drag & drop a `.md` file onto the window, click **開啟 .md**, or edit directly on the left pane.
 3. Adjust theme, watermark, margins, and header/footer in the **⚙ 設定** panel (settings auto-save in `localStorage`).
 4. Click **匯出 PDF** → choose **Save as PDF** → enable **Background graphics** (背景圖形) → Save.
+
+---
+
+## Local Development
+
+The app uses native ES Modules, which browsers refuse to load from `file://`. Double-clicking `index.html` no longer works — serve the folder over HTTP instead:
+
+```bash
+python -m http.server 8765
+# then open http://localhost:8765/
+```
+
+(`npx serve` or any other static server works too.)
+
+### Project Structure
+
+```
+index.html              Page markup; links css/ and loads js/main.js
+css/                    Styles, split by area (base, themes, toolbar, layout, page, wysiwyg, markdown, print …)
+js/
+  main.js               Entry point: initializes modules and renders the sample doc
+  config.js             Defaults, fonts, paper sizes, insert templates
+  state.js              Shared mutable state + settings persistence (localStorage)
+  dom.js                Cached DOM element references
+  history.js            Undo / redo stack
+  sample.js             Built-in sample Markdown
+  utils.js              Small helpers (escapeXml, hexToRgba)
+  render/               Theme & watermark, Markdown pre-processing, pagination
+  editor/               WYSIWYG editing: serializer, sync, block bar, tables, code blocks, insert menu
+  ui/                   Settings panel, toolbar, file open / drag & drop
+```
+
+Third-party libraries (`marked`, `DOMPurify`, `highlight.js`) are loaded from jsDelivr with pinned versions.

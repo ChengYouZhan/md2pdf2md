@@ -1,0 +1,210 @@
+/* ===== Interactive WYSIWYG Controls ===== */
+.edit-enabled [data-block-idx] {
+  position: relative;
+  border-radius: 4px;
+  transition: outline-color 0.12s ease, background-color 0.12s ease;
+}
+
+.edit-enabled [data-block-idx]:hover {
+  outline: 1px dashed rgba(37, 99, 235, 0.45);
+  outline-offset: 2px;
+}
+
+.edit-enabled [contenteditable="true"]:focus {
+  outline: 2px solid rgba(37, 99, 235, 0.65);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.edit-enabled td[contenteditable="true"]:focus,
+.edit-enabled th[contenteditable="true"]:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+  background: rgba(37, 99, 235, 0.06);
+}
+
+/* Floating Block Action Bar (hover/active) */
+.floating-bar {
+  position: fixed;
+  z-index: 80;
+  display: none;
+  align-items: center;
+  gap: 5px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  padding: 6px 9px;
+  border-radius: 9px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.36);
+  font-size: 15px;
+  font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+}
+
+.floating-bar.visible {
+  display: inline-flex;
+}
+
+.floating-bar button,
+.floating-bar select {
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.floating-bar select {
+  background: #1e293b;
+  border: 1px solid #475569;
+  padding: 5px 8px;
+}
+
+.floating-bar button:hover {
+  background: #334155;
+  color: #ffffff;
+}
+
+.floating-bar button.danger:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.floating-bar button.active-pill {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.floating-bar .sep {
+  width: 1px;
+  height: 22px;
+  background: #475569;
+  margin: 0 3px;
+}
+
+/* Popover Insert Block Menu */
+.insert-menu {
+  position: fixed;
+  z-index: 90;
+  display: none;
+  flex-direction: column;
+  width: 240px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.26);
+  padding: 6px;
+  font-size: 14px;
+}
+
+.insert-menu.visible {
+  display: flex;
+}
+
+.insert-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  padding: 8px 11px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.insert-menu button:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.insert-menu .icon {
+  width: 26px;
+  text-align: center;
+  font-weight: 700;
+  color: #64748b;
+}
+
+/* Bottom "+ 新增區塊" button on preview */
+.bottom-add-btn {
+  margin-top: 2px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px dashed #64748b;
+  background: rgba(255, 255, 255, 0.85);
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.bottom-add-btn:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
+/* Code block inline textarea editor */
+.code-editor-wrap {
+  border: 2px solid #2563eb;
+  border-radius: 6px;
+  background: var(--doc-pre-bg);
+  padding: 8px;
+  margin: 6px 0 10px 0;
+}
+
+.code-editor-wrap textarea {
+  width: 100%;
+  min-height: 70px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  color: var(--doc-code-text);
+  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+  font-size: 0.88em;
+  line-height: 1.5;
+}
+
+.code-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.code-editor-footer button {
+  border: none;
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-family: inherit;
+  cursor: pointer;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+/* Manual pagebreak visual indicator on screen */
+.manual-pagebreak-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 10px;
+  margin: 4px 0;
+  border: 1px dashed #94a3b8;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #64748b;
+  background: rgba(148, 163, 184, 0.12);
+  user-select: none;
+}

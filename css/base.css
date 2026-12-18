@@ -1,0 +1,36 @@
+:root {
+  --app-bg: #cbd5e1;
+  --bar-bg: #0f172a;
+  --bar-text: #f8fafc;
+  --border: #cbd5e1;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+
+  /* Document Theme Variables (Default: Tech Blue) */
+  --doc-bg: #ffffff;
+  --doc-text: #1e293b;
+  --doc-heading: #0f172a;
+  --doc-h3: #1e40af;
+  --doc-accent: #2563eb;
+  --doc-border: #cbd5e1;
+  --doc-hr: #e2e8f0;
+  --doc-quote-bg: #f1f5f9;
+  --doc-quote-text: #334155;
+  --doc-th-bg: #eff6ff;
+  --doc-th-text: #1e3a8a;
+  --doc-tr-even: #f8fafc;
+  --doc-code-bg: #f1f5f9;
+  --doc-code-text: #0f172a;
+  --doc-pre-bg: #f8fafc;
+  --doc-muted: #64748b;
+  --doc-hf-text: #64748b;
+  --doc-hf-border: #e2e8f0;
+
+  /* Typography & Page Variables */
+  --doc-font: "Microsoft JhengHei", "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  --doc-size: 10.5pt;
+  --doc-lh: 1.6;
+  --paper-w: 210mm;
+  --paper-h: 297mm;
+  --paper-margin: 15mm;
+}

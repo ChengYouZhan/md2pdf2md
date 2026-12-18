@@ -1,0 +1,159 @@
+import { CODE_LANGS } from "../config.js";
+import { blockBar, inlineBar, insertMenu, pagesStage } from "../dom.js";
+import { deleteBlock, duplicateBlock, moveBlock, openInsertMenu } from "./blocks.js";
+import { openCodeBlockEditor } from "./code-block.js";
+import { commitTokensToMarkdown } from "./sync.js";
+import { modifyTable } from "./table.js";
+import { state } from "../state.js";
+
+// ===== Floating Block Action Bar =====
+export function showBlockBarFor(blockEl) {
+  const idx = Number(blockEl.dataset.blockIdx);
+  const type = blockEl.dataset.blockType;
+  const tag = blockEl.tagName;
+  state.activeBlockIdx = idx;
+
+  let html = "";
+
+  // Heading level pills
+  if (/^H[1-6]$/.test(tag)) {
+    const curLvl = Number(tag[1]);
+    for (const lvl of [1, 2, 3]) {
+      html += `<button type="button" data-act="heading" data-lvl="${lvl}" class="${curLvl === lvl ? "active-pill" : ""}">H${lvl}</button>`;
+    }
+    html += `<button type="button" data-act="to-p">P</button><span class="sep"></span>`;
+  }
+
+  // Table controls
+  if (tag === "TABLE") {
+    html += `
+      <button type="button" data-act="tbl-add-row" title="新增一列">＋列</button>
+      <button type="button" data-act="tbl-add-col" title="新增一欄">＋欄</button>
+      <button type="button" data-act="tbl-del-row" title="刪除目前列">－列</button>
+      <button type="button" data-act="tbl-del-col" title="刪除目前欄">－欄</button>
+      <span class="sep"></span>
+      <button type="button" data-act="tbl-align" data-align="left" title="左對齊">左</button>
+      <button type="button" data-act="tbl-align" data-align="center" title="置中">中</button>
+      <button type="button" data-act="tbl-align" data-align="right" title="右對齊">右</button>
+      <span class="sep"></span>
+    `;
+  }
+
+  // Code block language selector & edit button
+  if (type === "code" && tag === "PRE") {
+    const curLang = blockEl.dataset.codeLang || "plaintext";
+    const opts = CODE_LANGS.map(
+      (l) => `<option value="${l}" ${l === curLang ? "selected" : ""}>${l}</option>`
+    ).join("");
+    html += `
+      <select data-act="code-lang" title="切換程式語言">${opts}</select>
+      <button type="button" data-act="code-edit">編輯</button>
+      <span class="sep"></span>
+    `;
+  }
+
+  // Universal block actions: Insert below, Move Up, Move Down, Duplicate, Delete
+  html += `
+    <button type="button" data-act="insert-below" title="在下方新增區塊">＋</button>
+    <button type="button" data-act="move-up" title="上移">↑</button>
+    <button type="button" data-act="move-down" title="下移">↓</button>
+    <button type="button" data-act="duplicate" title="複製區塊">⧉</button>
+    <button type="button" data-act="delete" class="danger" title="刪除區塊">🗑</button>
+  `;
+
+  blockBar.innerHTML = html;
+  blockBar.classList.add("visible");
+
+  const rect = blockEl.getBoundingClientRect();
+  const barRect = blockBar.getBoundingClientRect();
+  const top = Math.max(54, rect.top - barRect.height - 4);
+  const left = Math.min(window.innerWidth - barRect.width - 12, Math.max(12, rect.right - barRect.width));
+  blockBar.style.top = `${top}px`;
+  blockBar.style.left = `${left}px`;
+}
+
+export function scheduleHideBlockBar() {
+  clearTimeout(state.hideBarTimer);
+  state.hideBarTimer = setTimeout(() => {
+    if (!blockBar.matches(":hover")) {
+      blockBar.classList.remove("visible");
+    }
+  }, 240);
+}
+
+export function hideFloatingBars() {
+  blockBar.classList.remove("visible");
+  inlineBar.classList.remove("visible");
+  insertMenu.classList.remove("visible");
+}
+
+export function initBlockBar() {
+  blockBar.addEventListener("mouseenter", () => clearTimeout(state.hideBarTimer));
+  blockBar.addEventListener("mouseleave", scheduleHideBlockBar);
+
+  blockBar.addEventListener("change", (e) => {
+    const sel = e.target.closest('select[data-act="code-lang"]');
+    if (!sel || state.activeBlockIdx === null) return;
+    const tok = state.tokens[state.activeBlockIdx];
+    if (!tok || tok.type !== "code") return;
+    const newLang = sel.value === "plaintext" ? "" : sel.value;
+    const fence = tok.text.includes("```") ? "````" : "```";
+    const trailingNl = tok.raw.match(/\n+$/)?.[0] || "\n";
+    tok.raw = `${fence}${newLang}\n${tok.text}\n${fence}${trailingNl}`;
+    commitTokensToMarkdown(true);
+  });
+
+  blockBar.addEventListener("mousedown", (e) => {
+    // Keep focus on active table cell when clicking toolbar buttons
+    if (e.target.tagName !== "SELECT") {
+      e.preventDefault();
+    }
+  });
+
+  blockBar.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn || state.activeBlockIdx === null) return;
+    const act = btn.dataset.act;
+    const idx = state.activeBlockIdx;
+
+    if (act === "heading") {
+      const lvl = Number(btn.dataset.lvl);
+      const tok = state.tokens[idx];
+      if (!tok) return;
+      const body = tok.raw.replace(/^#{1,6}\s+/, "").trim();
+      const trailingNl = tok.raw.match(/\n+$/)?.[0] || "\n";
+      tok.raw = `${"#".repeat(lvl)} ${body}${trailingNl}`;
+      commitTokensToMarkdown(true);
+    } else if (act === "to-p") {
+      const tok = state.tokens[idx];
+      if (!tok) return;
+      const body = tok.raw.replace(/^#{1,6}\s+/, "").trim();
+      const trailingNl = tok.raw.match(/\n+$/)?.[0] || "\n";
+      tok.raw = `${body}${trailingNl}`;
+      commitTokensToMarkdown(true);
+    } else if (act === "tbl-add-row") {
+      modifyTable(idx, "addRow");
+    } else if (act === "tbl-add-col") {
+      modifyTable(idx, "addCol");
+    } else if (act === "tbl-del-row") {
+      modifyTable(idx, "delRow");
+    } else if (act === "tbl-del-col") {
+      modifyTable(idx, "delCol");
+    } else if (act === "tbl-align") {
+      modifyTable(idx, "align", btn.dataset.align);
+    } else if (act === "code-edit") {
+      const pre = pagesStage.querySelector(`pre[data-block-idx="${idx}"]`);
+      if (pre) openCodeBlockEditor(pre);
+    } else if (act === "insert-below") {
+      openInsertMenu(idx, btn.getBoundingClientRect());
+    } else if (act === "move-up") {
+      moveBlock(idx, -1);
+    } else if (act === "move-down") {
+      moveBlock(idx, 1);
+    } else if (act === "duplicate") {
+      duplicateBlock(idx);
+    } else if (act === "delete") {
+      deleteBlock(idx);
+    }
+  });
+}

@@ -1,0 +1,99 @@
+/* ===== Document Themes ===== */
+.theme-mono {
+  --doc-bg: #ffffff;
+  --doc-text: #111827;
+  --doc-heading: #000000;
+  --doc-h3: #1f2937;
+  --doc-accent: #111827;
+  --doc-border: #9ca3af;
+  --doc-hr: #d1d5db;
+  --doc-quote-bg: #f9fafb;
+  --doc-quote-text: #374151;
+  --doc-th-bg: #f3f4f6;
+  --doc-th-text: #111827;
+  --doc-tr-even: #fafafa;
+  --doc-code-bg: #f3f4f6;
+  --doc-code-text: #111827;
+  --doc-pre-bg: #f9fafb;
+  --doc-muted: #6b7280;
+  --doc-hf-text: #4b5563;
+  --doc-hf-border: #d1d5db;
+}
+
+.theme-emerald {
+  --doc-bg: #ffffff;
+  --doc-text: #1f2937;
+  --doc-heading: #064e3b;
+  --doc-h3: #047857;
+  --doc-accent: #059669;
+  --doc-border: #a7f3d0;
+  --doc-hr: #d1fae5;
+  --doc-quote-bg: #ecfdf5;
+  --doc-quote-text: #065f46;
+  --doc-th-bg: #d1fae5;
+  --doc-th-text: #064e3b;
+  --doc-tr-even: #f0fdf4;
+  --doc-code-bg: #ecfdf5;
+  --doc-code-text: #064e3b;
+  --doc-pre-bg: #f8fafc;
+  --doc-muted: #6b7280;
+  --doc-hf-text: #047857;
+  --doc-hf-border: #a7f3d0;
+}
+
+.theme-warm {
+  --doc-bg: #fffdf7;
+  --doc-text: #292524;
+  --doc-heading: #451a03;
+  --doc-h3: #92400e;
+  --doc-accent: #b45309;
+  --doc-border: #e7e5e4;
+  --doc-hr: #e7e5e4;
+  --doc-quote-bg: #fef3c7;
+  --doc-quote-text: #78350f;
+  --doc-th-bg: #fef3c7;
+  --doc-th-text: #78350f;
+  --doc-tr-even: #fafaf9;
+  --doc-code-bg: #f5f5f4;
+  --doc-code-text: #44403c;
+  --doc-pre-bg: #f5f5f4;
+  --doc-muted: #78716c;
+  --doc-hf-text: #78716c;
+  --doc-hf-border: #e7e5e4;
+}
+
+.theme-dark {
+  --doc-bg: #0f172a;
+  --doc-text: #e2e8f0;
+  --doc-heading: #f8fafc;
+  --doc-h3: #38bdf8;
+  --doc-accent: #38bdf8;
+  --doc-border: #334155;
+  --doc-hr: #1e293b;
+  --doc-quote-bg: #1e293b;
+  --doc-quote-text: #cbd5e1;
+  --doc-th-bg: #1e293b;
+  --doc-th-text: #7dd3fc;
+  --doc-tr-even: #162033;
+  --doc-code-bg: #1e293b;
+  --doc-code-text: #f1f5f9;
+  --doc-pre-bg: #1e293b;
+  --doc-muted: #94a3b8;
+  --doc-hf-text: #94a3b8;
+  --doc-hf-border: #334155;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Microsoft JhengHei", "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  color: #1e293b;
+  background: var(--app-bg);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

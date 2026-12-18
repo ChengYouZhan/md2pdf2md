@@ -1,0 +1,76 @@
+/* ===== True Paginated WYSIWYG PDF Page ===== */
+.pdf-page {
+  position: relative;
+  width: var(--paper-w);
+  height: var(--paper-h);
+  background: var(--doc-bg);
+  padding: var(--paper-margin);
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.18);
+  border-radius: 2px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.page-watermark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.page-header,
+.page-footer {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--doc-font);
+  font-size: 8.5pt;
+  color: var(--doc-hf-text);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.page-header {
+  padding-bottom: 5px;
+  margin-bottom: 8px;
+}
+
+.page-header.has-divider {
+  border-bottom: 1px solid var(--doc-hf-border);
+}
+
+.page-footer {
+  padding-top: 5px;
+  margin-top: auto;
+}
+
+.page-footer.has-divider {
+  border-top: 1px solid var(--doc-hf-border);
+}
+
+.hf-left { text-align: left; }
+.hf-center { text-align: center; }
+.hf-right { text-align: right; }
+
+.page-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.measure-sandbox {
+  position: fixed;
+  left: -99999px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}

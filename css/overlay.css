@@ -1,0 +1,19 @@
+/* Drag overlay */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(37, 99, 235, 0.14);
+  border: 3px dashed #2563eb;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1e40af;
+  backdrop-filter: blur(2px);
+}
+
+.drop-overlay.active {
+  display: flex;
+}
