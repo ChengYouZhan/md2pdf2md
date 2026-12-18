@@ -31,6 +31,7 @@ export function syncInputsFromSettings() {
   el("s-hf-line").checked = state.settings.hfLine;
   el("s-toc").checked = state.settings.toc;
   el("s-hljs").checked = state.settings.hljs;
+  el("s-embed-source").checked = state.settings.embedSource;
   updateReadouts();
 }
 
@@ -95,6 +96,7 @@ export function initSettingsPanel() {
   bind("s-hf-line", "hfLine", "change");
   bind("s-toc", "toc", "change");
   bind("s-hljs", "hljs", "change");
+  bind("s-embed-source", "embedSource", "change");
 
   document.querySelectorAll(".chip[data-wm]").forEach((btn) => {
     btn.addEventListener("click", () => {

@@ -28,6 +28,10 @@
 - **Customizable Vector Watermarks**:
   - Styles: Tiled diagonal repeat, centered large text, bottom-right stamp, or disabled.
   - Controls: Text, color, opacity, font size, rotation angle, and tile density.
+- **PDF → Markdown Import**:
+  - **Lossless round trip**: PDFs exported by this tool carry the Markdown source (plus theme / watermark / header settings) as invisible text on page 1. Opening such a PDF restores the exact source. Toggle in **⚙ 設定 → PDF 內嵌原始碼**.
+  - **Best-effort for any other PDF**: text is extracted with `pdf.js`, and structure is inferred from font size, weight, indentation and alignment — headings, paragraphs (re-joined across lines and pages), bullet / numbered / nested lists, blockquotes, code blocks, simple tables, bold / italic / inline code and links. Headers, footers, page numbers and rotated watermarks are removed.
+  - A report lists what was recovered, what was dropped (images, scanned pages, colors, fonts, exact layout) and what needs checking (tables, multi-column layouts).
 - **Rich Header & Footer**:
   - Independent Left / Center / Right slots for both Header and Footer, with optional divider lines.
   - Built-in variables: `{title}`, `{date}`, `{page}`, `{pages}`, `{watermark}`.
@@ -42,7 +46,7 @@
 ## Quick Usage
 
 1. Open [https://chengyouzhan.github.io/md2pdf2md/](https://chengyouzhan.github.io/md2pdf2md/), or run it locally (see [Local Development](#local-development)).
-2. Drag & drop a `.md` / `.mdproject` file onto the window, click **開啟**, or edit directly on the left pane. Paste or drop images to insert them.
+2. Drag & drop a `.md` / `.mdproject` / `.pdf` file onto the window, click **開啟**, or edit directly on the left pane. Paste or drop images to insert them.
 3. Adjust theme, watermark, margins, and header/footer in the **⚙ 設定** panel (settings auto-save in `localStorage`).
 4. Click **匯出 PDF** → choose **Save as PDF** → enable **Background graphics** (背景圖形) → Save.
 
@@ -75,8 +79,9 @@ js/
   utils.js              Small helpers (escapeXml, hexToRgba)
   render/               Theme & watermark, Markdown pre-processing, pagination
   editor/               WYSIWYG editing: serializer, sync, block bar, tables, code blocks, insert menu
+  pdf/                  PDF import: embed.js (hidden source), extract.js (pdf.js), heuristics.js (layout → Markdown), import.js
   project/              .mdproject packing / unpacking
-  ui/                   Settings panel, toolbar, file open / save / drag & drop
+  ui/                   Settings panel, toolbar, file open / save / drag & drop, import report dialog
 ```
 
 ### `.mdproject` Format
@@ -95,4 +100,4 @@ assets/         PNG / JPEG / GIF / WebP / SVG files
 - Opening a plain `.md` that references `assets/…` shows a dashed placeholder for each missing image; the link is kept.
 - Images are kept in memory only — save the project before closing the tab.
 
-Third-party libraries (`marked`, `DOMPurify`, `highlight.js`, and `fflate` — loaded only when saving/opening a project) come from jsDelivr with pinned versions.
+Third-party libraries (`marked`, `DOMPurify`, `highlight.js`; `fflate` is loaded only when saving/opening a project and `pdf.js` only when a PDF is opened) come from jsDelivr with pinned versions.

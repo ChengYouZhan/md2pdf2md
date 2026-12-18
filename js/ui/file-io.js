@@ -3,10 +3,16 @@ import { DEFAULTS } from "../config.js";
 import { dropOverlay, el, fileLabel, filePicker, mdInput } from "../dom.js";
 import { ASSET_DRAG_TYPE, insertDroppedImages, insertExistingAsset } from "../editor/image-insert.js";
 import { pushHistory } from "../history.js";
+import { describePdfError, importPdf } from "../pdf/import.js";
 import { buildProject, isProjectFile, openProjectBytes, PROJECT_EXT, saveProjectFile } from "../project/mdproject.js";
 import { paginateAndRender } from "../render/paginate.js";
 import { state } from "../state.js";
+import { showImportReport } from "./import-report.js";
 import { applyAll, syncInputsFromSettings } from "./settings-panel.js";
+
+function isPdf(file) {
+  return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+}
 
 function setDocument(markdown, displayName, baseName) {
   mdInput.value = markdown;
@@ -16,8 +22,45 @@ function setDocument(markdown, displayName, baseName) {
   pushHistory(mdInput.value);
 }
 
+async function loadPdf(file) {
+  const prevLabel = fileLabel.textContent;
+  fileLabel.textContent = `正在解析 PDF：${file.name}…`;
+  try {
+    const result = await importPdf(file, (p, n) => {
+      fileLabel.textContent = `正在解析 PDF：${file.name}（${p} / ${n} 頁）…`;
+    });
+    if (!result.md.trim() && result.report.mode !== "lossless") {
+      fileLabel.textContent = prevLabel;
+      showImportReport({ fileName: file.name, report: result.report });
+      return;
+    }
+    // An imported PDF starts a new document: images from a previous project no longer apply.
+    clearAssets();
+    setDocument(result.md, file.name, file.name.replace(/\.pdf$/i, ""));
+    paginateAndRender();
+    showImportReport({
+      fileName: file.name,
+      report: result.report,
+      onApplySettings: result.settings
+        ? () => {
+            state.settings = { ...DEFAULTS, ...result.settings };
+            syncInputsFromSettings();
+            applyAll();
+          }
+        : null,
+    });
+  } catch (err) {
+    fileLabel.textContent = prevLabel;
+    showImportReport({ fileName: file.name, error: describePdfError(err) });
+  }
+}
+
 export function loadFile(file) {
   if (!file) return;
+  if (isPdf(file)) {
+    loadPdf(file);
+    return;
+  }
   if (isProjectFile(file)) {
     openProject(file);
     return;

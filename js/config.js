@@ -26,6 +26,7 @@ export const DEFAULTS = {
   hfLine: true,
   toc: false,
   hljs: true,
+  embedSource: true,
 };
 
 export const FONT_MAP = {

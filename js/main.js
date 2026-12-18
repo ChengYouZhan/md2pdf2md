@@ -9,6 +9,7 @@ import { pushHistory } from "./history.js";
 import { SAMPLE_MD } from "./sample.js";
 import { initAssetsPanel } from "./ui/assets-panel.js";
 import { initFileIO } from "./ui/file-io.js";
+import { initImportReport } from "./ui/import-report.js";
 import { applyAll, initSettingsPanel, setDrawerOpen, syncInputsFromSettings } from "./ui/settings-panel.js";
 import { initToolbar } from "./ui/toolbar.js";
 
@@ -25,6 +26,7 @@ initToolbar();
 initSettingsPanel();
 initFileIO();
 initAssetsPanel();
+initImportReport();
 
 // Init
 if (window.innerWidth <= 768) {

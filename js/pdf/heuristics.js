@@ -1,0 +1,605 @@
+// Best-effort structure recovery: positioned PDF text items -> Markdown.
+// Pure functions (no DOM), so they can be unit-tested with synthetic pages.
+//
+// Markdown cannot express most PDF layout (exact positions, colors, fonts,
+// multi-column flow), so the strategy is: keep the text, infer the structure
+// Markdown *can* express (headings, paragraphs, lists, code, simple tables,
+// bold/italic/code spans, links), drop page furniture (headers, footers, page
+// numbers, watermarks) and report everything that was dropped or uncertain.
+
+const CJK = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
+const BULLET_RE = /^\s*([•●○◦▪▫■□‣⁃∙·\-–—*+])\s+/;
+const ORDERED_RE = /^\s*(\d{1,3})(?:[.)]\s+|、\s*)/;
+// Same markers on raw item text, where the marker may be a separate item with no space.
+const MARKER_STRIP_RE = /^\s*(?:[•●○◦▪▫■□‣⁃∙·\-–—*+]|\d{1,3}[.)、])\s*/;
+const SENTENCE_END = /[。．.!?！？:：;；」』”"）)]$/;
+
+const round = (v, step = 0.5) => Math.round(v / step) * step;
+const median = (arr) => {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+};
+
+// ---------- text helpers ----------
+
+function joinFragments(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const last = a[a.length - 1];
+  const first = b[0];
+  if (/\s/.test(last) || /\s/.test(first)) return a + b;
+  if (CJK.test(last) && CJK.test(first)) return a + b;
+  return `${a} ${b}`;
+}
+
+function joinParagraphLines(a, b) {
+  if (!a) return b;
+  // Rejoin words hyphenated across lines ("infor-" + "mation").
+  if (/[a-z]-$/.test(a) && /^[a-z]/.test(b)) return a.slice(0, -1) + b;
+  return joinFragments(a, b);
+}
+
+function escapeInline(text) {
+  return text
+    .replace(/\\/g, "\\\\")
+    .replace(/([*`[\]<])/g, "\\$1")
+    .replace(/(^|[^\w])_|_(?=[^\w]|$)/g, (m) => m.replace("_", "\\_"));
+}
+
+function escapeLineStart(text) {
+  return text
+    .replace(/^(#{1,6}\s)/, "\\$1")
+    .replace(/^>/, "\\>")
+    .replace(/^([-+]\s)/, "\\$1")
+    .replace(/^(\d+)([.)]\s)/, "$1\\$2");
+}
+
+// ---------- step 1: items -> lines ----------
+
+function buildLines(page, pageIndex, stats) {
+  const items = [];
+  for (const it of page.items) {
+    if (!it.str || !it.str.trim()) continue;
+    const a = ((it.angle % 360) + 360) % 360;
+    if (a > 3 && a < 357) {
+      stats.watermarkItems++;
+      continue;
+    }
+    if (it.size < 2) {
+      stats.tinyItems++;
+      continue;
+    }
+    items.push(it);
+  }
+  items.sort((p, q) => p.baseline - q.baseline || p.x - q.x);
+
+  const lines = [];
+  for (const it of items) {
+    const line = lines[lines.length - 1];
+    if (line && Math.abs(it.baseline - line.baseline) <= Math.max(line.size, it.size) * 0.45) {
+      line.items.push(it);
+      line.size = Math.max(line.size, it.size);
+    } else {
+      lines.push({ page: pageIndex, baseline: it.baseline, size: it.size, items: [it] });
+    }
+  }
+
+  for (const line of lines) {
+    line.items.sort((p, q) => p.x - q.x);
+    // Split into segments on wide gaps (table columns), and attach links.
+    const segs = [];
+    let cur = null;
+    for (const it of line.items) {
+      it.link = findLink(page.links, it);
+      const gap = cur ? it.x - cur.x1 : 0;
+      if (!cur || gap > Math.max(it.size, 6) * 1.5) {
+        cur = { x0: it.x, x1: it.x + it.w, items: [it] };
+        segs.push(cur);
+      } else {
+        cur.items.push(it);
+        cur.x1 = Math.max(cur.x1, it.x + it.w);
+      }
+    }
+    line.segments = segs;
+    line.x0 = line.items[0].x;
+    line.x1 = Math.max(...line.items.map((i) => i.x + i.w));
+    line.top = line.baseline - line.size;
+    line.text = segs.map((s) => plainText(s.items)).join(" ");
+    line.mono = line.items.every((i) => i.mono);
+    line.bold = line.items.every((i) => i.bold);
+    line.chars = line.text.replace(/\s/g, "").length;
+    line.maxSize = line.size;
+    line.size = dominantSize(line.items) || line.size;
+  }
+  return lines;
+}
+
+function dominantSize(items) {
+  const w = new Map();
+  for (const it of items) {
+    const k = round(it.size, 0.25);
+    w.set(k, (w.get(k) || 0) + it.str.replace(/\s/g, "").length);
+  }
+  let best = 0;
+  let bestW = 0;
+  for (const [k, v] of w) if (v > bestW) [best, bestW] = [k, v];
+  return best;
+}
+
+function findLink(links, it) {
+  if (!links || !links.length) return null;
+  const cx = it.x + it.w / 2;
+  const cy = it.baseline - it.size / 3;
+  const hit = links.find((l) => cx >= l.x0 - 1 && cx <= l.x1 + 1 && cy >= l.top - 1 && cy <= l.bottom + 1);
+  return hit ? hit.url : null;
+}
+
+function plainText(items) {
+  let out = "";
+  let prev = null;
+  for (const it of items) {
+    const gap = prev ? it.x - (prev.x + prev.w) : 0;
+    if (prev && gap > it.size * 0.2) out = joinFragments(out, it.str);
+    else out += it.str;
+    prev = it;
+  }
+  return out;
+}
+
+// Inline Markdown for a run of items: **bold**, *italic*, `code`, [text](url).
+function inlineMarkdown(items, { skipMono = false } = {}) {
+  const runs = [];
+  let prev = null;
+  for (const it of items) {
+    const key = `${it.bold ? 1 : 0}${it.italic ? 1 : 0}${!skipMono && it.mono ? 1 : 0}|${it.link || ""}`;
+    const spaced = prev && it.x - (prev.x + prev.w) > it.size * 0.2;
+    const last = runs[runs.length - 1];
+    if (last && last.key === key) {
+      last.text = spaced ? joinFragments(last.text, it.str) : last.text + it.str;
+    } else {
+      runs.push({ key, it, text: it.str, spaceBefore: !!spaced });
+    }
+    prev = it;
+  }
+
+  let out = "";
+  for (const r of runs) {
+    const raw = r.text;
+    const lead = raw.match(/^\s*/)[0];
+    const trail = raw.match(/\s*$/)[0];
+    const core = raw.trim();
+    if (!core) {
+      out += raw;
+      continue;
+    }
+    let s = r.it.mono && !skipMono ? `\`${core.replace(/`/g, "")}\`` : escapeInline(core);
+    if (r.it.italic) s = `*${s}*`;
+    if (r.it.bold) s = `**${s}**`;
+    if (r.it.link) s = `[${s}](${r.it.link.replace(/[()\s]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"))})`;
+    const piece = lead + s + trail;
+    out = r.spaceBefore ? joinFragments(out, piece) : out + piece;
+  }
+  return out.trim();
+}
+
+// ---------- step 2: page furniture ----------
+
+function removeHeadersFooters(pagesLines, pages, stats) {
+  const zoneKey = (l) => l.text.replace(/\d+/g, "#").replace(/\s+/g, " ").trim().toLowerCase();
+  const inZone = (l, page) => l.top < page.height * 0.09 || l.baseline > page.height * 0.91;
+  const pageNumber = /^(page\s*)?#(\s*(\/|of|／)\s*#)?$|^第\s*#\s*頁(\s*[,，／/]?\s*共\s*#\s*頁)?$|^-\s*#\s*-$/i;
+
+  const counts = new Map();
+  pagesLines.forEach((lines, i) => {
+    const seen = new Set();
+    for (const l of lines) {
+      if (!inZone(l, pages[i])) continue;
+      const k = zoneKey(l);
+      if (!seen.has(k)) {
+        seen.add(k);
+        counts.set(k, (counts.get(k) || 0) + 1);
+      }
+    }
+  });
+  const minRepeat = Math.max(2, Math.ceil(pagesLines.length * 0.5));
+
+  return pagesLines.map((lines, i) =>
+    lines.filter((l) => {
+      if (!inZone(l, pages[i])) return true;
+      const k = zoneKey(l);
+      const repeated = pagesLines.length >= 2 && (counts.get(k) || 0) >= minRepeat;
+      if (repeated || pageNumber.test(k)) {
+        stats.headerFooterLines++;
+        return false;
+      }
+      return true;
+    })
+  );
+}
+
+// ---------- step 3: classify & assemble blocks ----------
+
+function detectBodySize(lines) {
+  const weight = new Map();
+  for (const l of lines) {
+    if (l.mono) continue;
+    const k = round(l.size);
+    weight.set(k, (weight.get(k) || 0) + l.chars);
+  }
+  let best = 0;
+  let bestW = -1;
+  for (const [k, w] of weight) {
+    if (w > bestW) {
+      best = k;
+      bestW = w;
+    }
+  }
+  return best || 10;
+}
+
+// The text column's left edge: the leftmost x shared by a meaningful share of body lines
+// (a plain median is pulled right by indented quotes and lists).
+function detectLeftEdge(bodyLines, body) {
+  if (!bodyLines.length) return 0;
+  const clusters = [];
+  for (const l of bodyLines) {
+    const c = clusters.find((k) => Math.abs(k.x - l.x0) < body * 0.4);
+    if (c) c.n++;
+    else clusters.push({ x: l.x0, n: 1 });
+  }
+  clusters.sort((a, b) => a.x - b.x);
+  const need = Math.max(2, Math.ceil(bodyLines.length * 0.15));
+  return (clusters.find((c) => c.n >= need) || clusters[0]).x;
+}
+
+function headingLevels(lines, body) {
+  const sizes = new Set();
+  for (const l of lines) {
+    if (l.chars > 120 || l.mono) continue;
+    if (l.size >= body * 1.18 || (l.bold && l.size >= body * 1.06)) sizes.add(round(l.size));
+  }
+  const sorted = [...sizes].sort((a, b) => b - a);
+  const map = new Map();
+  sorted.forEach((s, i) => map.set(s, Math.min(i + 1, 4)));
+  return map;
+}
+
+function tryTable(lines, start, body) {
+  // A table: >= 2 consecutive lines with >= 2 segments whose x-starts share columns.
+  const rows = [];
+  for (let i = start; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.segments.length < 2 || l.mono) break;
+    if (rows.length && (l.page !== rows[rows.length - 1].page || l.baseline - rows[rows.length - 1].baseline > body * 4)) break;
+    rows.push(l);
+  }
+  if (rows.length < 2) return null;
+
+  const tol = body * 0.9;
+  const cols = [];
+  for (const r of rows) {
+    for (const s of r.segments) {
+      const c = cols.find((x) => Math.abs(x - s.x0) <= tol);
+      if (c === undefined) cols.push(s.x0);
+    }
+  }
+  cols.sort((a, b) => a - b);
+  if (cols.length < 2 || cols.length > 12) return null;
+
+  // Every row must place its segments on known columns; require decent fill.
+  let filled = 0;
+  const grid = rows.map((r) => {
+    const cells = Array(cols.length).fill("");
+    for (const s of r.segments) {
+      let ci = 0;
+      let bestD = Infinity;
+      cols.forEach((x, j) => {
+        const d = Math.abs(x - s.x0);
+        if (d < bestD) {
+          bestD = d;
+          ci = j;
+        }
+      });
+      cells[ci] = joinFragments(cells[ci], inlineMarkdown(s.items).replace(/\|/g, "\\|"));
+      filled++;
+    }
+    return cells;
+  });
+  if (filled < rows.length * cols.length * 0.6) return null;
+  return { rows: grid, consumed: rows.length };
+}
+
+function tableMarkdown(grid) {
+  const fmt = (cells) => `| ${cells.map((c) => c || " ").join(" | ")} |`;
+  const [rawHead, ...body] = grid;
+  const head = rawHead.map((c) => c.replace(/^\*\*(.*)\*\*$/, "$1"));
+  return [fmt(head), fmt(head.map(() => "---")), ...body.map(fmt)].join("\n");
+}
+
+function listMarker(text) {
+  const b = text.match(BULLET_RE);
+  if (b) return { ordered: false, strip: b[0].length };
+  const o = text.match(ORDERED_RE);
+  if (o && text.length > o[0].length) return { ordered: true, strip: o[0].length, num: Number(o[1]) };
+  return null;
+}
+
+function stripItemsPrefix(items) {
+  // Remove the leading list marker from an item run.
+  const out = items.map((i) => ({ ...i }));
+  const m = out.map((i) => i.str).join("").match(MARKER_STRIP_RE);
+  let left = m ? m[0].length : 0;
+  while (left > 0 && out.length) {
+    const it = out[0];
+    if (it.str.length <= left) {
+      left -= it.str.length;
+      out.shift();
+    } else {
+      it.str = it.str.slice(left).replace(/^\s+/, "");
+      left = 0;
+    }
+  }
+  if (out.length && !out[0].str.trim()) out.shift();
+  return out;
+}
+
+export function pagesToMarkdown(pages) {
+  const stats = { watermarkItems: 0, tinyItems: 0, headerFooterLines: 0 };
+  const report = {
+    mode: "heuristic",
+    pages: pages.length,
+    counts: { headings: 0, paragraphs: 0, listItems: 0, tables: 0, codeBlocks: 0, links: 0 },
+    dropped: stats,
+    images: 0,
+    scannedPages: [],
+    notes: [],
+  };
+
+  let pagesLines = pages.map((p, i) => buildLines(p, i, stats));
+  pagesLines = removeHeadersFooters(pagesLines, pages, stats);
+
+  pages.forEach((p, i) => {
+    report.images += p.imageCount || 0;
+    if (pagesLines[i].length === 0 && (p.imageCount || 0) > 0) report.scannedPages.push(i + 1);
+  });
+
+  const lines = pagesLines.flat();
+  if (!lines.length) {
+    report.notes.push("找不到可擷取的文字。這份 PDF 可能是掃描影像，需要文字辨識（OCR），目前尚未支援。");
+    return { md: "", report };
+  }
+
+  const body = detectBodySize(lines);
+  const levels = headingLevels(lines, body);
+  const lineGaps = [];
+  for (let i = 1; i < lines.length; i++) {
+    const a = lines[i - 1];
+    const b = lines[i];
+    if (a.page === b.page && Math.abs(a.size - body) < 1 && Math.abs(b.size - body) < 1) {
+      const d = b.baseline - a.baseline;
+      if (d > 0 && d < body * 3) lineGaps.push(d);
+    }
+  }
+  const sortedGaps = [...lineGaps].sort((a, b) => a - b);
+  const lineStep = sortedGaps.length ? sortedGaps[Math.floor(sortedGaps.length * 0.2)] : body * 1.5;
+  const leftEdge = detectLeftEdge(lines.filter((l) => Math.abs(l.size - body) < 1 && !l.mono), body);
+  const bodyLines = lines.filter((l) => Math.abs(l.size - body) < 1 && !l.mono);
+  const x1s = bodyLines.map((l) => l.x1).sort((a, b) => a - b);
+  const rightEdge = x1s.length ? x1s[Math.floor(x1s.length * 0.9)] : Infinity;
+  const isIndented = (l) => l.x0 > leftEdge + body * 0.8;
+  const wraps = (l) => l.x1 >= rightEdge - body * 2;
+  const monoCharW = median(
+    lines.flatMap((l) => l.items.filter((i) => i.mono && i.str.length).map((i) => i.w / i.str.length))
+  ) || body * 0.6;
+
+  const blocks = [];
+  let para = null; // { text, last }
+  let list = null; // { items: [{indentX, text, ordered, num}], last }
+  let code = null; // { lines: [], minX }
+
+  const flushPara = () => {
+    if (para) {
+      blocks.push(escapeLineStart(para.text));
+      report.counts.paragraphs++;
+      para = null;
+    }
+  };
+  const flushList = () => {
+    if (!list) return;
+    const xs = [];
+    for (const it of list.items) if (!xs.some((x) => Math.abs(x - it.indentX) < body * 0.8)) xs.push(it.indentX);
+    xs.sort((a, b) => a - b);
+    const out = list.items.map((it) => {
+      const depth = xs.findIndex((x) => Math.abs(x - it.indentX) < body * 0.8);
+      const marker = it.ordered ? `${it.num}.` : "-";
+      return `${"  ".repeat(Math.max(0, depth)) + (it.ordered && depth > 0 ? " " : "")}${marker} ${it.text}`;
+    });
+    blocks.push(out.join("\n"));
+    report.counts.listItems += list.items.length;
+    list = null;
+  };
+  const flushCode = () => {
+    if (!code) return;
+    const minX = Math.min(...code.lines.map((l) => l.x0));
+    const out = [];
+    code.lines.forEach((l, k) => {
+      const p = code.lines[k - 1];
+      if (p && p.page === l.page) {
+        // Re-create blank lines from extra vertical space.
+        const blanks = Math.round((l.baseline - p.baseline) / code.step) - 1;
+        for (let n = 0; n < Math.min(blanks, 3); n++) out.push("");
+      }
+      out.push(" ".repeat(Math.max(0, Math.round((l.x0 - minX) / monoCharW))) + plainText(l.items));
+    });
+    const text = out.join("\n");
+    const fence = text.includes("```") ? "````" : "```";
+    blocks.push(`${fence}\n${text}\n${fence}`);
+    report.counts.codeBlocks++;
+    code = null;
+  };
+  const flushAll = () => {
+    flushPara();
+    flushList();
+    flushCode();
+  };
+
+  function indentedRun(start) {
+    const rows = [];
+    for (let j = start; j < lines.length; j++) {
+      const r = lines[j];
+      if (rows.length) {
+        const p = rows[rows.length - 1];
+        if (r.page !== p.page || r.baseline - p.baseline > lineStep * 1.8) break;
+      }
+      if (!isIndented(r) || r.mono || levels.get(round(r.size)) || listMarker(r.text)) break;
+      if (r.segments.length >= 2 && tryTable(lines, j, body)) break;
+      rows.push(r);
+    }
+    if (!rows.length) return null;
+    // A single wrapped indented line followed by a flush-left line is a first-line paragraph indent.
+    const next = lines[start + rows.length];
+    if (
+      rows.length === 1 && wraps(rows[0]) && next && next.page === rows[0].page &&
+      next.baseline - rows[0].baseline <= lineStep * 1.15 && !isIndented(next)
+    ) return null;
+
+    const items = [];
+    for (const r of rows) {
+      const last = items[items.length - 1];
+      if (last && wraps(last.lastRow) && Math.abs(r.x0 - last.x0) < body * 0.8) {
+        last.text = joinParagraphLines(last.text, inlineMarkdown(r.items));
+        last.lastRow = r;
+      } else {
+        items.push({ x0: r.x0, text: inlineMarkdown(r.items), lastRow: r });
+      }
+    }
+    if (items.length === 1) {
+      return { md: `> ${escapeLineStart(items[0].text)}`, quote: true, consumed: rows.length };
+    }
+    const xs = [];
+    for (const it of items) if (!xs.some((x) => Math.abs(x - it.x0) < body * 0.8)) xs.push(it.x0);
+    xs.sort((a, b) => a - b);
+    const md = items
+      .map((it) => {
+        const depth = Math.max(0, xs.findIndex((x) => Math.abs(x - it.x0) < body * 0.8));
+        return `${"  ".repeat(depth)}- ${escapeLineStart(it.text)}`;
+      })
+      .join("\n");
+    return { md, items: items.length, consumed: rows.length };
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    const prev = lines[i - 1];
+    const samePage = prev && prev.page === l.page;
+    const gap = samePage ? l.baseline - prev.baseline : Infinity;
+    const bigGap = gap > lineStep * 1.15;
+    const level = !l.mono ? levels.get(round(l.size)) : undefined;
+
+    // Code blocks: consecutive monospace lines.
+    if (l.mono && l.chars > 0) {
+      flushPara();
+      flushList();
+      // One blank line inside a code block is about two line steps; blocks are farther apart.
+      if (code && samePage && gap > code.step * 2.6) flushCode();
+      if (!code) code = { lines: [], step: l.size * 1.8 };
+      else if (samePage && gap > 0) code.step = Math.min(code.step, gap);
+      code.lines.push(l);
+      continue;
+    }
+    flushCode();
+
+    // Headings: larger-than-body short lines.
+    if (level) {
+      flushAll();
+      const text = inlineMarkdown(l.items).replace(/^\*\*(.*)\*\*$/, "$1");
+      // Merge a heading wrapped onto two lines.
+      const lastBlock = blocks[blocks.length - 1];
+      const prevLevel = prev && !prev.mono ? levels.get(round(prev.size)) : undefined;
+      if (lastBlock && samePage && prevLevel === level && !bigGap && lastBlock.startsWith("#".repeat(level) + " ")) {
+        blocks[blocks.length - 1] = joinParagraphLines(lastBlock, text);
+      } else {
+        blocks.push(`${"#".repeat(level)} ${text}`);
+        report.counts.headings++;
+      }
+      continue;
+    }
+
+    // Tables.
+    if (l.segments.length >= 2) {
+      const t = tryTable(lines, i, body);
+      if (t) {
+        flushAll();
+        blocks.push(tableMarkdown(t.rows));
+        report.counts.tables++;
+        i += t.consumed - 1;
+        continue;
+      }
+    }
+
+    // Lists.
+    const marker = listMarker(l.text);
+    if (marker) {
+      flushPara();
+      if (list && (bigGap && gap !== Infinity && gap > lineStep * 2.2)) flushList();
+      if (!list) list = { items: [] };
+      const items = stripItemsPrefix(l.items);
+      list.items.push({
+        indentX: l.x0,
+        ordered: marker.ordered,
+        num: marker.num || list.items.filter((x) => x.ordered).length + 1,
+        text: escapeLineStart(inlineMarkdown(items)),
+      });
+      list.last = l;
+      continue;
+    }
+    if (list && list.last && !bigGap && l.x0 > list.items[list.items.length - 1].indentX + body * 0.5) {
+      // Continuation of the last list item.
+      const it = list.items[list.items.length - 1];
+      it.text = joinParagraphLines(it.text, inlineMarkdown(l.items));
+      list.last = l;
+      continue;
+    }
+    flushList();
+
+    // Indented runs without visible markers: checklists (checkboxes are not text),
+    // lists with CSS markers, blockquotes.
+    if (isIndented(l)) {
+      const run = indentedRun(i);
+      if (run) {
+        flushAll();
+        blocks.push(run.md);
+        if (run.quote) report.counts.quotes = (report.counts.quotes || 0) + 1;
+        else report.counts.listItems += run.items;
+        i += run.consumed - 1;
+        continue;
+      }
+    }
+
+    // Paragraphs.
+    const text = inlineMarkdown(l.items);
+    const indented = l.x0 > leftEdge + body * 1.5;
+    const continuesAcrossPage =
+      para && !samePage && !SENTENCE_END.test(para.last.text.trim()) && Math.abs(l.size - para.last.size) < 1;
+    if (para && ((samePage && !bigGap && !indented && Math.abs(l.size - para.last.size) < 1) || continuesAcrossPage)) {
+      para.text = joinParagraphLines(para.text, text);
+      para.last = l;
+    } else {
+      flushPara();
+      para = { text, last: l };
+    }
+  }
+  flushAll();
+
+  const md = blocks.join("\n\n") + "\n";
+  report.counts.links = (md.match(/\]\((https?:|mailto:)/g) || []).length;
+
+  if (report.counts.tables) report.notes.push(`偵測到 ${report.counts.tables} 個表格：欄位是依文字對齊推測的，跨行的儲存格可能被拆開，請檢查。`);
+  if (report.images) report.notes.push(`PDF 內有 ${report.images} 張圖片未匯入（圖片需要 .mdproject 格式支援）。`);
+  if (report.scannedPages.length) report.notes.push(`第 ${report.scannedPages.join("、")} 頁沒有文字層，可能是掃描影像，內容未擷取。`);
+  if (stats.watermarkItems) report.notes.push(`已移除 ${stats.watermarkItems} 段旋轉文字（判定為浮水印）。`);
+  if (stats.headerFooterLines) report.notes.push(`已移除 ${stats.headerFooterLines} 行頁首、頁尾或頁碼。`);
+  report.notes.push("顏色、字型、精確位置與多欄排版無法以 Markdown 表達，已略過；多欄版面的閱讀順序可能錯亂。");
+  return { md, report };
+}
