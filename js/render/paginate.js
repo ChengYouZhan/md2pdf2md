@@ -1,5 +1,6 @@
 import { mdInput, measureSandbox, pageCountBadge, pagesStage, previewPane, wordCount } from "../dom.js";
 import { openInsertMenu } from "../editor/blocks.js";
+import { refreshEmbed } from "../pdf/embed.js";
 import { attachEditableHandlers } from "../editor/wysiwyg.js";
 import { preprocessBlockForRender } from "./markdown.js";
 import { getWatermarkStyle } from "./theme.js";
@@ -303,6 +304,8 @@ export function paginateAndRender() {
     });
     pagesStage.appendChild(addBottomBtn);
   }
+
+  refreshEmbed(raw);
 
   pageCountBadge.textContent = `共 ${totalPages} 頁`;
   fitPreviewZoom();

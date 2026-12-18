@@ -54,6 +54,28 @@
     print-color-adjust: exact !important;
   }
 
+  /* Invisible source block for lossless PDF -> Markdown (see js/pdf/embed.js).
+     Transparent text stays in the PDF text layer; opacity:0 or clipped text does not. */
+  .pdf-src-embed {
+    display: block !important;
+    position: absolute;
+    left: var(--paper-margin);
+    right: var(--paper-margin);
+    /* Top margin area: anchoring at the bottom let the last line fall off the printed page. */
+    top: 1mm;
+    color: transparent !important;
+    background: none !important;
+    font: 1px/1px monospace !important;
+    letter-spacing: 0 !important;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+
+  .import-report {
+    display: none !important;
+  }
+
   .pdf-page:last-child {
     break-after: auto;
     page-break-after: auto;

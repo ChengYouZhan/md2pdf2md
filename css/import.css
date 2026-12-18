@@ -1,0 +1,92 @@
+/* ===== Hidden embedded source (only rendered when printing) ===== */
+.pdf-src-embed {
+  display: none;
+}
+
+/* ===== PDF import report dialog ===== */
+.import-report {
+  width: min(520px, calc(100vw - 32px));
+  border: none;
+  border-radius: 12px;
+  padding: 0;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+  font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+  color: #0f172a;
+}
+
+.import-report::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.import-report .ir-body {
+  padding: 20px 22px 8px;
+}
+
+.import-report h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.import-report.is-lossless h3 {
+  color: #047857;
+}
+
+.import-report.is-error h3 {
+  color: #b91c1c;
+}
+
+.import-report .ir-summary {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #334155;
+}
+
+.import-report .ir-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.import-report .count-chip {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+}
+
+.import-report .ir-notes {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.import-report .ir-notes li + li {
+  margin-top: 4px;
+}
+
+.import-report .ir-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 22px 18px;
+}
+
+.import-report .ir-actions button {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.import-report .ir-actions .primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}

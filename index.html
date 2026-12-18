@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="css/wysiwyg.css">
 <link rel="stylesheet" href="css/markdown.css">
 <link rel="stylesheet" href="css/overlay.css">
+<link rel="stylesheet" href="css/import.css">
 <link rel="stylesheet" href="css/print.css">
 </head>
 <body>
@@ -48,12 +49,12 @@
   <span class="page-badge" id="page-count-badge">共 1 頁</span>
 
   <div class="actions">
-    <input id="file-picker" type="file" accept=".md,.markdown,.txt" hidden>
+    <input id="file-picker" type="file" accept=".md,.markdown,.txt,.pdf,application/pdf" hidden>
     <button class="btn btn-secondary" id="btn-undo" title="復原 (Ctrl+Z)" disabled>↶</button>
     <button class="btn btn-secondary" id="btn-redo" title="重做 (Ctrl+Y)" disabled>↷</button>
     <button class="btn btn-edit-on" id="btn-edit-mode" title="開啟或關閉預覽區直接互動編輯">✏️ 互動編輯：開</button>
     <button class="btn btn-secondary active" id="btn-settings">⚙ 設定</button>
-    <button class="btn btn-secondary" id="btn-open">開啟 .md</button>
+    <button class="btn btn-secondary" id="btn-open" title="開啟 Markdown 或 PDF 檔">開啟 .md / .pdf</button>
     <button class="btn btn-primary" id="btn-export">匯出 PDF</button>
   </div>
 </div>
@@ -215,6 +216,10 @@
         <span>程式碼語法高亮</span>
         <input id="s-hljs" type="checkbox" checked>
       </label>
+      <label class="setting-row inline" title="在 PDF 第 1 頁藏入看不見的原始碼與版面設定，之後可用「開啟 .pdf」完整還原成 Markdown">
+        <span>PDF 內嵌原始碼（可完整還原）</span>
+        <input id="s-embed-source" type="checkbox" checked>
+      </label>
       <div class="hint-vars">
         互動提示：預覽中可直接點擊文字、表格儲存格與核取方塊修改；移至區塊上方可增刪、移動、切換標題／表格行列／程式碼語言。
       </div>
@@ -267,6 +272,19 @@
 
 <div class="measure-sandbox" id="measure-sandbox"></div>
 <div class="drop-overlay" id="drop-overlay">放開滑鼠以載入 Markdown 檔案</div>
+
+<dialog class="import-report" id="import-report">
+  <div class="ir-body">
+    <h3 id="import-report-title"></h3>
+    <p class="ir-summary" id="import-report-summary"></p>
+    <div class="ir-counts" id="import-report-counts"></div>
+    <ul class="ir-notes" id="import-report-notes"></ul>
+  </div>
+  <div class="ir-actions">
+    <button type="button" class="primary" id="import-report-apply" hidden>套用 PDF 內的版面設定</button>
+    <button type="button" id="import-report-close">關閉</button>
+  </div>
+</dialog>
 
 <script type="module" src="js/main.js"></script>
 </body>
