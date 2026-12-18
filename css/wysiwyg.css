@@ -133,6 +133,57 @@
   color: #64748b;
 }
 
+/* Between-block insert line (follows the cursor; fixed, so it never affects pagination) */
+.gap-insert {
+  position: fixed;
+  z-index: 75;
+  display: none;
+  height: 0;
+  pointer-events: none;
+}
+
+.gap-insert.visible {
+  display: block;
+}
+
+.gap-insert::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: #2563eb;
+  opacity: 0.85;
+}
+
+.gap-insert-btn {
+  position: absolute;
+  left: -30px;
+  top: -12px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #2563eb;
+  background: #ffffff;
+  color: #2563eb;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+  transition: background 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+
+.gap-insert-btn:hover {
+  background: #2563eb;
+  color: #ffffff;
+  transform: scale(1.12);
+}
+
 /* Bottom "+ 新增區塊" button on preview */
 .bottom-add-btn {
   margin-top: 2px;
