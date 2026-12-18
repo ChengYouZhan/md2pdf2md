@@ -1,5 +1,6 @@
 import { pagesStage } from "../dom.js";
 import { state } from "../state.js";
+import { escapeXml } from "../utils.js";
 
 // ===== Block-Indexed Serializer (DOM -> Markdown) =====
 export function serializeInline(node, inTableCell = false) {
@@ -18,6 +19,15 @@ export function serializeInline(node, inTableCell = false) {
     return node.dataset.rawMath;
   }
   if (tag === "BR") return inTableCell ? "<br>" : "\n";
+  if (tag === "IMG") {
+    // Always write the project path back, never the transient blob: URL.
+    const src = node.dataset.asset || node.getAttribute("src") || "";
+    if (!src) return "";
+    const alt = (node.getAttribute("alt") || "").replace(/[[\]]/g, "");
+    const title = node.getAttribute("title");
+    const titlePart = title && !node.classList.contains("img-missing") ? ` "${title.replace(/"/g, "'")}"` : "";
+    return `![${alt}](${src}${titlePart})`;
+  }
 
   let inner = "";
   for (const child of node.childNodes) {
@@ -163,6 +173,8 @@ export function serializeBlockElement(blockEl) {
   }
 
   if (tag === "P") {
+    const align = paragraphAlign(blockEl);
+    if (align !== "left") return `${serializeAlignedParagraph(blockEl, align)}${trailingNl}`;
     return `${serializeInline(blockEl).trim()}${trailingNl}`;
   }
 
@@ -184,4 +196,43 @@ export function serializeBlockElement(blockEl) {
   }
 
   return origRaw;
+}
+
+// ===== Aligned paragraphs (image alignment) =====
+// Markdown has no alignment syntax, so centered / right-aligned paragraphs are
+// stored as a single-line HTML block: <p align="center"><img src="assets/…" alt="…"></p>
+// GitHub and VS Code render the align attribute too.
+
+export function paragraphAlign(blockEl) {
+  const a = (blockEl.getAttribute("align") || "").toLowerCase();
+  return a === "center" || a === "right" ? a : "left";
+}
+
+export function imageTagHtml(img) {
+  const src = img.dataset.asset || img.getAttribute("src") || "";
+  const alt = img.getAttribute("alt") || "";
+  const title = img.getAttribute("title");
+  const titleAttr = title && !img.classList.contains("img-missing") ? ` title="${escapeXml(title)}"` : "";
+  return `<img src="${escapeXml(src)}" alt="${escapeXml(alt)}"${titleAttr}>`;
+}
+
+const INLINE_HTML_TAGS = new Set(["STRONG", "B", "EM", "I", "DEL", "S", "CODE"]);
+
+function inlineToHtml(node) {
+  if (node.nodeType === Node.TEXT_NODE) return escapeXml(node.nodeValue || "").replace(/\r?\n/g, " ");
+  if (node.nodeType !== Node.ELEMENT_NODE) return "";
+  const tag = node.tagName;
+  if (tag === "IMG") return imageTagHtml(node);
+  if (tag === "BR") return "<br>";
+  if (node.dataset && node.dataset.rawMath) return escapeXml(node.dataset.rawMath);
+  const inner = Array.from(node.childNodes).map(inlineToHtml).join("");
+  if (INLINE_HTML_TAGS.has(tag)) return `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`;
+  if (tag === "A") return `<a href="${escapeXml(node.getAttribute("href") || "")}">${inner}</a>`;
+  return inner;
+}
+
+/** Serialize a paragraph as one HTML line with the given alignment (must stay one line). */
+export function serializeAlignedParagraph(blockEl, align) {
+  const inner = Array.from(blockEl.childNodes).map(inlineToHtml).join("").trim();
+  return `<p align="${align}">${inner}</p>`;
 }

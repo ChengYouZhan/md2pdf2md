@@ -1,11 +1,13 @@
 import { mdInput } from "./dom.js";
 import { initBlockBar } from "./editor/block-bar.js";
+import { initImageInsert } from "./editor/image-insert.js";
 import { initInsertMenu } from "./editor/blocks.js";
 import { initGapInsert } from "./editor/gap-insert.js";
 import { initInlineBar } from "./editor/inline-bar.js";
 import { initJumpFlash } from "./editor/jump.js";
 import { pushHistory } from "./history.js";
 import { SAMPLE_MD } from "./sample.js";
+import { initAssetsPanel } from "./ui/assets-panel.js";
 import { initFileIO } from "./ui/file-io.js";
 import { applyAll, initSettingsPanel, setDrawerOpen, syncInputsFromSettings } from "./ui/settings-panel.js";
 import { initToolbar } from "./ui/toolbar.js";
@@ -17,10 +19,12 @@ initJumpFlash();
 initBlockBar();
 initInsertMenu();
 initGapInsert();
+initImageInsert();
 initInlineBar();
 initToolbar();
 initSettingsPanel();
 initFileIO();
+initAssetsPanel();
 
 // Init
 if (window.innerWidth <= 768) {

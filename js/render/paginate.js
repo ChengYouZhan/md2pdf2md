@@ -1,6 +1,7 @@
 import { mdInput, measureSandbox, pageCountBadge, pagesStage, previewPane, wordCount } from "../dom.js";
 import { openInsertMenu } from "../editor/blocks.js";
 import { attachEditableHandlers } from "../editor/wysiwyg.js";
+import { reflowWhenLoaded, resolveImages } from "./images.js";
 import { preprocessBlockForRender } from "./markdown.js";
 import { getWatermarkStyle } from "./theme.js";
 import { state } from "../state.js";
@@ -90,6 +91,12 @@ export function paginateAndRender() {
   sourceHost.style.width = `${contentWidth}px`;
   measureSandbox.appendChild(sourceHost);
 
+  // Images taller than one page body are shrunk to fit (see .md-body img in markdown.css)
+  const imgMaxH = `${Math.floor(maxBodyHeight * 0.96)}px`;
+  sourceHost.style.setProperty("--img-max-h", imgMaxH);
+  pagesStage.style.setProperty("--img-max-h", imgMaxH);
+  const pendingImages = [];
+
   // Render each non-space token with data-block-idx
   state.tokens.forEach((tok, idx) => {
     if (tok.type === "space") return;
@@ -109,6 +116,7 @@ export function paginateAndRender() {
     });
     const temp = document.createElement("div");
     temp.innerHTML = html;
+    pendingImages.push(...resolveImages(temp));
     const renderedEl = temp.firstElementChild;
     if (!renderedEl) return;
 
@@ -306,6 +314,8 @@ export function paginateAndRender() {
 
   pageCountBadge.textContent = `共 ${totalPages} 頁`;
   fitPreviewZoom();
+  reflowWhenLoaded(pendingImages, paginateAndRender);
+  document.dispatchEvent(new CustomEvent("md:rendered"));
 }
 
 // ===== Zoom & Layout Helpers =====

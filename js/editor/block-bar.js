@@ -3,6 +3,7 @@ import { blockBar, inlineBar, insertMenu, pagesStage } from "../dom.js";
 import { deleteBlock, duplicateBlock, moveBlock, openInsertMenu } from "./blocks.js";
 import { openCodeBlockEditor } from "./code-block.js";
 import { hideGapInsert } from "./gap-insert.js";
+import { currentImageAlign, IMAGE_ALIGNS, isImageBlock, setImageAlign } from "./image-align.js";
 import { commitTokensToMarkdown } from "./sync.js";
 import { modifyTable } from "./table.js";
 import { state } from "../state.js";
@@ -38,6 +39,15 @@ export function showBlockBarFor(blockEl) {
       <button type="button" data-act="tbl-align" data-align="right" title="右對齊">右</button>
       <span class="sep"></span>
     `;
+  }
+
+  // Image alignment (paragraphs containing an image)
+  if (isImageBlock(blockEl)) {
+    const cur = currentImageAlign(blockEl);
+    for (const a of IMAGE_ALIGNS) {
+      html += `<button type="button" data-act="img-align" data-align="${a.value}" title="${a.title}" class="${cur === a.value ? "active-pill" : ""}">${a.label}</button>`;
+    }
+    html += `<span class="sep"></span>`;
   }
 
   // Code block language selector & edit button
@@ -146,6 +156,8 @@ export function initBlockBar() {
       modifyTable(idx, "delCol");
     } else if (act === "tbl-align") {
       modifyTable(idx, "align", btn.dataset.align);
+    } else if (act === "img-align") {
+      setImageAlign(idx, btn.dataset.align);
     } else if (act === "code-edit") {
       const pre = pagesStage.querySelector(`pre[data-block-idx="${idx}"]`);
       if (pre) openCodeBlockEditor(pre);

@@ -53,26 +53,34 @@ export function openInsertMenu(afterIdx, anchorRect) {
   insertMenu.style.left = `${left}px`;
 }
 
+/**
+ * Insert a new Markdown block (text ending in "\n") after token `afterIdx`;
+ * INSERT_AT_START puts it before the first block; -1, null or an invalid
+ * index appends at the end of the document.
+ */
+export function insertMarkdownAfter(afterIdx, template) {
+  if (afterIdx === INSERT_AT_START) {
+    const first = state.tokens.findIndex((t) => t.type !== "space");
+    const at = first === -1 ? state.tokens.length : first;
+    state.tokens.splice(at, 0, { type: "paragraph", raw: template + "\n" });
+  } else if (afterIdx === -1 || afterIdx === null || afterIdx === undefined || !state.tokens[afterIdx]) {
+    const prefix = mdInput.value.endsWith("\n\n") ? "" : mdInput.value.endsWith("\n") ? "\n" : "\n\n";
+    state.tokens.push({ type: "space", raw: prefix }, { type: "paragraph", raw: template });
+  } else {
+    const needsGap = !state.tokens[afterIdx].raw.endsWith("\n\n");
+    const gap = needsGap ? "\n" : "";
+    state.tokens.splice(afterIdx + 1, 0, { type: "space", raw: gap }, { type: "paragraph", raw: template + "\n" });
+  }
+  commitTokensToMarkdown(true);
+}
+
 export function initInsertMenu() {
   insertMenu.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-insert]");
     if (!btn) return;
     const template = INSERT_TEMPLATES[btn.dataset.insert];
     if (!template) return;
-
-    if (state.insertAfterIdx === INSERT_AT_START) {
-      const first = state.tokens.findIndex((t) => t.type !== "space");
-      const at = first === -1 ? state.tokens.length : first;
-      state.tokens.splice(at, 0, { type: "paragraph", raw: template + "\n" });
-    } else if (state.insertAfterIdx === -1 || state.insertAfterIdx === null || !state.tokens[state.insertAfterIdx]) {
-      const prefix = mdInput.value.endsWith("\n\n") ? "" : mdInput.value.endsWith("\n") ? "\n" : "\n\n";
-      state.tokens.push({ type: "space", raw: prefix }, { type: "paragraph", raw: template });
-    } else {
-      const needsGap = !state.tokens[state.insertAfterIdx].raw.endsWith("\n\n");
-      const gap = needsGap ? "\n" : "";
-      state.tokens.splice(state.insertAfterIdx + 1, 0, { type: "space", raw: gap }, { type: "paragraph", raw: template + "\n" });
-    }
-    commitTokensToMarkdown(true);
+    insertMarkdownAfter(state.insertAfterIdx, template);
   });
 
   // Close insert menu on outside click

@@ -190,6 +190,21 @@
 
 .md-body img {
   max-width: 100%;
+  max-height: var(--img-max-h, none);
   height: auto;
+  object-fit: contain;
   border-radius: 4px;
+}
+
+/* Image referenced from assets/ but not present (e.g. plain .md opened without its project) */
+.md-body img.img-missing {
+  display: inline-block;
+  min-width: 180px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border: 1.5px dashed var(--doc-muted);
+  border-radius: 6px;
+  color: var(--doc-muted);
+  font-size: 0.85em;
+  vertical-align: middle;
 }

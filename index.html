@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/page.css">
 <link rel="stylesheet" href="css/wysiwyg.css">
 <link rel="stylesheet" href="css/markdown.css">
+<link rel="stylesheet" href="css/assets-panel.css">
 <link rel="stylesheet" href="css/overlay.css">
 <link rel="stylesheet" href="css/print.css">
 </head>
@@ -48,12 +49,15 @@
   <span class="page-badge" id="page-count-badge">共 1 頁</span>
 
   <div class="actions">
-    <input id="file-picker" type="file" accept=".md,.markdown,.txt" hidden>
+    <input id="file-picker" type="file" accept=".md,.markdown,.txt,.mdproject" hidden>
+    <input id="image-picker" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden>
     <button class="btn btn-secondary" id="btn-undo" title="復原 (Ctrl+Z)" disabled>↶</button>
     <button class="btn btn-secondary" id="btn-redo" title="重做 (Ctrl+Y)" disabled>↷</button>
     <button class="btn btn-edit-on" id="btn-edit-mode" title="開啟或關閉預覽區直接互動編輯">✏️ 互動編輯：開</button>
     <button class="btn btn-secondary active" id="btn-settings">⚙ 設定</button>
-    <button class="btn btn-secondary" id="btn-open">開啟 .md</button>
+    <button class="btn btn-secondary" id="btn-open" title="開啟 .md 或 .mdproject">開啟</button>
+    <button class="btn btn-secondary" id="btn-assets" title="檢視目前專案的圖片資源（assets/）">🖼 資源 <span class="assets-count" id="assets-count">0</span></button>
+    <button class="btn btn-secondary" id="btn-save-project" title="將 Markdown、圖片與文件設定打包成單一 .mdproject 檔">儲存專案</button>
     <button class="btn btn-primary" id="btn-export">匯出 PDF</button>
   </div>
 </div>
@@ -228,7 +232,7 @@
   <div class="workspace" id="workspace">
     <div class="editor-pane">
       <div class="pane-header">
-        <span id="file-label">Markdown 編輯區（支援雙向同步與拖曳 .md）</span>
+        <span id="file-label">Markdown 編輯區（支援雙向同步、拖曳 .md 與貼上圖片）</span>
         <span id="word-count">0 字</span>
       </div>
       <div class="editor-wrap">
@@ -261,6 +265,7 @@
   <button type="button" data-insert="h3"><span class="icon">H3</span>小標題</button>
   <button type="button" data-insert="p"><span class="icon">¶</span>段落文字</button>
   <button type="button" data-insert="table"><span class="icon">▦</span>表格（3 × 3）</button>
+  <button type="button" data-insert="image"><span class="icon">🖼</span>圖片</button>
   <button type="button" data-insert="code"><span class="icon">&lt;/&gt;</span>程式碼區塊</button>
   <button type="button" data-insert="checklist"><span class="icon">☑</span>待辦清單</button>
   <button type="button" data-insert="quote"><span class="icon">❝</span>引用區塊</button>
@@ -269,7 +274,23 @@
 </div>
 
 <div class="measure-sandbox" id="measure-sandbox"></div>
-<div class="drop-overlay" id="drop-overlay">放開滑鼠以載入 Markdown 檔案</div>
+<!-- Asset library panel (assets/ folder of the current project) -->
+<aside class="assets-panel" id="assets-panel" aria-label="圖片資源" hidden>
+  <div class="assets-head">
+    <span class="assets-title">📁 assets/</span>
+    <span class="assets-summary" id="assets-summary"></span>
+    <button type="button" class="assets-close" id="btn-assets-close" title="關閉">✕</button>
+  </div>
+  <div class="assets-actions">
+    <input id="asset-upload" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" multiple hidden>
+    <button type="button" id="btn-assets-upload">＋ 加入圖片</button>
+    <button type="button" id="btn-assets-prune" class="danger">清除未使用</button>
+  </div>
+  <div class="assets-list" id="assets-list"></div>
+  <div class="assets-hint">拖曳縮圖到預覽或 Markdown 編輯區即可插入；「插入」會加在目前選取的區塊之後。</div>
+</aside>
+
+<div class="drop-overlay" id="drop-overlay">放開滑鼠以開啟 .md／.mdproject，或插入圖片</div>
 
 <script type="module" src="js/main.js"></script>
 </body>
