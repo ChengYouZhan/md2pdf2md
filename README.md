@@ -21,6 +21,8 @@
   - **Block Controls & Insert Menu**: Hover any block to insert new blocks (headings, tables, code blocks, checklists, quotes, page breaks), reorder, duplicate, or delete — with full `Ctrl+Z` / `Ctrl+Y` Undo/Redo support.
 - **Images & `.mdproject` Packages**:
   - Insert images by pasting (screenshots), dragging onto the preview or editor, or from the **🖼 圖片** insert-menu entry. Large photos are downscaled automatically.
+  - **🖼 資源** opens the asset library (`assets/`): thumbnails with size and usage count; insert, locate, copy syntax, delete (removes references, undoable), add images, or clear unused ones. Drag a thumbnail onto the preview or editor to insert it.
+  - Align images left / center / right from the block toolbar. Left is plain `![alt](assets/…)`; center / right are stored as `<p align="center"><img src="assets/…" alt="…"></p>`, which GitHub and VS Code also render.
   - **儲存專案** packs the Markdown, its images and the document settings (theme, watermark, header/footer…) into one `.mdproject` file to share or keep editing later; open it with **開啟** or drag & drop.
 - **True WYSIWYG Pagination**: Live preview splits content into exact physical pages (`A4` / `Letter` / `A5`, Portrait / Landscape) with headers, footers, page numbers, and watermarks matching the exported PDF 1:1.
 - **Customizable Vector Watermarks**:
@@ -87,6 +89,7 @@ document.md     Markdown; images referenced as assets/<sha256-prefix>.<ext>
 assets/         PNG / JPEG / GIF / WebP / SVG files
 ```
 
+- `manifest.json` also keeps each image's original file name (shown in the asset panel).
 - Only images referenced by `document.md` are packed; images are named by content hash, so duplicates are stored once.
 - When opening, only `document.md`, `manifest.json` and image files under `assets/` are read; size limits guard against zip bombs, and unknown settings are ignored.
 - Opening a plain `.md` that references `assets/…` shows a dashed placeholder for each missing image; the link is kept.

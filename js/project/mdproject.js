@@ -48,7 +48,7 @@ export async function buildProject({ markdown, settings, title }) {
     const bytes = new Uint8Array(await asset.blob.arrayBuffer());
     // Images are already compressed; store them without deflate.
     files[path] = [bytes, { level: 0 }];
-    assetList.push({ path, type: asset.type, bytes: bytes.length, width: asset.width, height: asset.height });
+    assetList.push({ path, name: asset.name || "", type: asset.type, bytes: bytes.length, width: asset.width, height: asset.height });
   }
   const now = new Date().toISOString();
   const manifest = {
@@ -148,11 +148,17 @@ export async function openProjectBytes(buffer) {
   if (Number(manifest.version) > FORMAT_VERSION) warnings.push(`此專案由較新版本建立（v${manifest.version}），部分內容可能無法正確顯示。`);
   if (skipped.length) warnings.push(`已略過 ${skipped.length} 個非圖片檔案。`);
 
+  const names = new Map();
+  if (Array.isArray(manifest.assets)) {
+    for (const a of manifest.assets) {
+      if (a && typeof a.path === "string" && typeof a.name === "string") names.set(normalizePath(a.path), a.name);
+    }
+  }
   clearAssets();
   for (const [name, bytes] of Object.entries(entries)) {
     const path = normalizePath(name);
     if (!isAssetPath(path)) continue;
-    await putAsset(path, new Blob([bytes], { type: typeFromPath(path) }));
+    await putAsset(path, new Blob([bytes], { type: typeFromPath(path) }), names.get(path) || "");
   }
 
   // Only accept known setting keys with the default's primitive type.

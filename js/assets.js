@@ -20,7 +20,14 @@ EXT_TO_TYPE.jpeg = "image/jpeg";
 const MAX_DIMENSION = 2400;
 const RECOMPRESS_BYTES = 1.5 * 1024 * 1024;
 
-const store = new Map(); // path -> { blob, url, width, height, type }
+const store = new Map(); // path -> { blob, url, width, height, type, name }
+// Deleted assets are parked here (not revoked) so Undo can bring their references back.
+const trash = new Map();
+
+export const ASSETS_CHANGED = "md:assets-changed";
+function notifyChanged() {
+  document.dispatchEvent(new CustomEvent(ASSETS_CHANGED));
+}
 
 export function isImageFile(file) {
   return !!file && Object.prototype.hasOwnProperty.call(IMAGE_TYPES, file.type);
@@ -32,7 +39,16 @@ export function typeFromPath(path) {
 }
 
 export function getAsset(path) {
-  return store.get(normalizePath(path)) || null;
+  path = normalizePath(path);
+  if (store.has(path)) return store.get(path);
+  if (trash.has(path)) {
+    // Referenced again (e.g. after Undo): restore it.
+    store.set(path, trash.get(path));
+    trash.delete(path);
+    queueMicrotask(notifyChanged);
+    return store.get(path);
+  }
+  return null;
 }
 
 export function hasAssets() {
@@ -44,8 +60,27 @@ export function assetEntries() {
 }
 
 export function clearAssets() {
-  for (const a of store.values()) URL.revokeObjectURL(a.url);
+  for (const a of [...store.values(), ...trash.values()]) URL.revokeObjectURL(a.url);
   store.clear();
+  trash.clear();
+  notifyChanged();
+}
+
+/** Remove from the visible store; kept in the trash until the next clearAssets(). */
+export function removeAsset(path) {
+  path = normalizePath(path);
+  const asset = store.get(path);
+  if (!asset) return false;
+  store.delete(path);
+  trash.set(path, asset);
+  notifyChanged();
+  return true;
+}
+
+/** Display name: original file name when known, else the hashed file name. */
+export function assetDisplayName(path) {
+  const a = store.get(normalizePath(path)) || trash.get(normalizePath(path));
+  return (a && a.name) || normalizePath(path).slice(ASSET_DIR.length);
 }
 
 export function normalizePath(path) {
@@ -90,13 +125,14 @@ async function maybeDownscale(blob, type, dims) {
 }
 
 /** Register raw bytes under a known path (used when opening a .mdproject). */
-export async function putAsset(path, blob) {
+export async function putAsset(path, blob, name = "") {
   path = normalizePath(path);
   const old = store.get(path);
   if (old) URL.revokeObjectURL(old.url);
   const url = URL.createObjectURL(blob);
   const dims = await loadImageDims(url);
-  store.set(path, { blob, url, width: dims.width, height: dims.height, type: blob.type });
+  store.set(path, { blob, url, width: dims.width, height: dims.height, type: blob.type, name });
+  notifyChanged();
   return path;
 }
 
@@ -111,7 +147,10 @@ export async function addImageFile(file) {
   const bytes = await processed.blob.arrayBuffer();
   const hash = (await sha256Hex(bytes)).slice(0, 12);
   const path = `${ASSET_DIR}${hash}.${IMAGE_TYPES[processed.type]}`;
-  if (!store.has(path)) {
+  if (trash.has(path)) {
+    store.set(path, trash.get(path));
+    trash.delete(path);
+  } else if (!store.has(path)) {
     const blob = new Blob([bytes], { type: processed.type });
     store.set(path, {
       blob,
@@ -119,8 +158,10 @@ export async function addImageFile(file) {
       width: processed.width,
       height: processed.height,
       type: processed.type,
+      name: file.name || "",
     });
   }
+  notifyChanged();
   return path;
 }
 
@@ -128,6 +169,32 @@ export async function addImageFile(file) {
 export function imageMarkdown(path, fileName = "") {
   const alt = fileName.replace(/\.[^.]+$/, "").replace(/[[\]]/g, "") || "image";
   return `![${alt}](${path})`;
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** How many times each asset path is referenced in the Markdown. */
+export function assetUsageCounts(md) {
+  const counts = new Map();
+  const re = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)|<img\b[^>]*\bsrc=["']([^"']+)["']/gi;
+  let m;
+  while ((m = re.exec(md))) {
+    const p = normalizePath(m[1] || m[2]);
+    if (isAssetPath(p)) counts.set(p, (counts.get(p) || 0) + 1);
+  }
+  return counts;
+}
+
+/** Remove every reference to `path` (Markdown images and aligned <p><img></p> blocks). */
+export function stripAssetReferences(md, path) {
+  const p = escapeRegExp(normalizePath(path));
+  return md
+    .replace(new RegExp(`<p\\b[^>]*>\\s*<img\\b[^>]*\\bsrc=["'](?:\\./)?${p}["'][^>]*>\\s*</p>[ \\t]*\\n?`, "gi"), "")
+    .replace(new RegExp(`<img\\b[^>]*\\bsrc=["'](?:\\./)?${p}["'][^>]*>`, "gi"), "")
+    .replace(new RegExp(`!\\[[^\\]]*\\]\\(\\s*<?(?:\\./)?${p}>?(?:\\s+"[^"]*")?\\s*\\)`, "g"), "")
+    .replace(/\n{3,}/g, "\n\n");
 }
 
 /** Collect every asset path referenced by the Markdown text. */

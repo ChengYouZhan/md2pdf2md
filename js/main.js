@@ -6,6 +6,7 @@ import { initInlineBar } from "./editor/inline-bar.js";
 import { initJumpFlash } from "./editor/jump.js";
 import { pushHistory } from "./history.js";
 import { SAMPLE_MD } from "./sample.js";
+import { initAssetsPanel } from "./ui/assets-panel.js";
 import { initFileIO } from "./ui/file-io.js";
 import { applyAll, initSettingsPanel, setDrawerOpen, syncInputsFromSettings } from "./ui/settings-panel.js";
 import { initToolbar } from "./ui/toolbar.js";
@@ -21,6 +22,7 @@ initInlineBar();
 initToolbar();
 initSettingsPanel();
 initFileIO();
+initAssetsPanel();
 
 // Init
 if (window.innerWidth <= 768) {

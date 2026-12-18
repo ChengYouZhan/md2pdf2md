@@ -1,7 +1,7 @@
 import { clearAssets, isImageFile } from "../assets.js";
 import { DEFAULTS } from "../config.js";
 import { dropOverlay, el, fileLabel, filePicker, mdInput } from "../dom.js";
-import { insertDroppedImages } from "../editor/image-insert.js";
+import { ASSET_DRAG_TYPE, insertDroppedImages, insertExistingAsset } from "../editor/image-insert.js";
 import { pushHistory } from "../history.js";
 import { buildProject, isProjectFile, openProjectBytes, PROJECT_EXT, saveProjectFile } from "../project/mdproject.js";
 import { paginateAndRender } from "../render/paginate.js";
@@ -74,13 +74,16 @@ export function initFileIO() {
 
   // Drag & Drop
   let dragDepth = 0;
+  const isAssetDrag = (e) => Array.from(e.dataTransfer?.types || []).includes(ASSET_DRAG_TYPE);
   window.addEventListener("dragenter", (e) => {
     e.preventDefault();
+    if (isAssetDrag(e)) return; // dragging a thumbnail from the asset panel: no file overlay
     dragDepth++;
     dropOverlay.classList.add("active");
   });
   window.addEventListener("dragover", (e) => e.preventDefault());
-  window.addEventListener("dragleave", () => {
+  window.addEventListener("dragleave", (e) => {
+    if (isAssetDrag(e)) return;
     dragDepth--;
     if (dragDepth <= 0) {
       dragDepth = 0;
@@ -91,6 +94,11 @@ export function initFileIO() {
     e.preventDefault();
     dragDepth = 0;
     dropOverlay.classList.remove("active");
+    const assetPath = e.dataTransfer?.getData(ASSET_DRAG_TYPE);
+    if (assetPath) {
+      insertExistingAsset(assetPath, document.elementFromPoint(e.clientX, e.clientY) || e.target);
+      return;
+    }
     const files = Array.from(e.dataTransfer?.files || []);
     if (files.length === 0) return;
     const images = files.filter(isImageFile);

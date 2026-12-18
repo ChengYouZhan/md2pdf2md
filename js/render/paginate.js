@@ -315,6 +315,7 @@ export function paginateAndRender() {
   pageCountBadge.textContent = `共 ${totalPages} 頁`;
   fitPreviewZoom();
   reflowWhenLoaded(pendingImages, paginateAndRender);
+  document.dispatchEvent(new CustomEvent("md:rendered"));
 }
 
 // ===== Zoom & Layout Helpers =====

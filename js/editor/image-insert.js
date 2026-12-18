@@ -1,4 +1,4 @@
-import { addImageFile, imageMarkdown, isImageFile } from "../assets.js";
+import { addImageFile, assetDisplayName, imageMarkdown, isImageFile } from "../assets.js";
 import { el, insertMenu, mdInput, pagesStage } from "../dom.js";
 import { state } from "../state.js";
 import { insertMarkdownAfter } from "./blocks.js";
@@ -27,17 +27,34 @@ export async function insertImagesAfter(files, afterIdx) {
   return true;
 }
 
+/** Insert Markdown block text at the caret of the source editor, padded with blank lines. */
+export function insertMarkdownAtCaret(markdown) {
+  const { selectionStart: s, selectionEnd: e, value } = mdInput;
+  const before = value.slice(0, s);
+  const lead = before === "" || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+  mdInput.setRangeText(`${lead}${markdown}\n\n`, s, e, "end");
+  mdInput.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 /** Insert images at the caret of the Markdown source editor. */
 export async function insertImagesAtCaret(files) {
   const lines = await filesToMarkdown(files);
   if (lines.length === 0) return false;
-  const { selectionStart: s, selectionEnd: e, value } = mdInput;
-  const before = value.slice(0, s);
-  const lead = before === "" || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
-  const text = `${lead}${lines.join("\n\n")}\n\n`;
-  mdInput.setRangeText(text, s, e, "end");
-  mdInput.dispatchEvent(new Event("input", { bubbles: true }));
+  insertMarkdownAtCaret(lines.join("\n\n"));
   return true;
+}
+
+// Drag payload type used by the asset panel thumbnails.
+export const ASSET_DRAG_TYPE = "application/x-md2pdf2md-asset";
+
+/** Insert an image that already exists in the asset store, routed by drop target. */
+export function insertExistingAsset(path, target) {
+  const md = imageMarkdown(path, assetDisplayName(path));
+  if (target === mdInput || (target && target.closest && target.closest("#md-input"))) {
+    insertMarkdownAtCaret(md);
+  } else {
+    insertMarkdownAfter(blockIdxOf(target), md + "\n");
+  }
 }
 
 function blockIdxOf(node) {
