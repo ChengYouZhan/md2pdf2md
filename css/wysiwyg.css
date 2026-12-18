@@ -259,3 +259,61 @@
   background: rgba(148, 163, 184, 0.12);
   user-select: none;
 }
+
+/* ===== Image size controls ===== */
+.floating-bar .img-width-input {
+  width: 64px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+.floating-bar .img-width-input.invalid {
+  border-color: #f87171;
+  background: rgba(248, 113, 113, 0.15);
+}
+
+/* Drag handle at the hovered image's bottom-right corner (fixed: never part of a page) */
+.img-resize-handle {
+  position: fixed;
+  z-index: 85;
+  display: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  background: #2563eb;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.img-resize-handle.visible {
+  display: block;
+}
+.img-resize-label {
+  position: fixed;
+  z-index: 86;
+  display: none;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+.img-resize-label.visible {
+  display: block;
+}
+.md-body img.img-resize-target {
+  outline: 2px solid rgba(37, 99, 235, 0.55);
+  outline-offset: 1px;
+}
+body.img-resizing,
+body.img-resizing * {
+  cursor: nwse-resize !important;
+  user-select: none !important;
+}

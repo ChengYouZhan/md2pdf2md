@@ -17,6 +17,8 @@
   .floating-bar,
   .insert-menu,
   .gap-insert,
+  .img-resize-handle,
+  .img-resize-label,
   .assets-panel,
   .bottom-add-btn,
   .manual-pagebreak-badge {
@@ -76,6 +78,10 @@
 
   .import-report {
     display: none !important;
+  }
+
+  .md-body img.img-resize-target {
+    outline: none !important;
   }
 
   .pdf-page:last-child {

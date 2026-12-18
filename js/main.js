@@ -1,6 +1,7 @@
 import { mdInput } from "./dom.js";
 import { initBlockBar } from "./editor/block-bar.js";
 import { initImageInsert } from "./editor/image-insert.js";
+import { initImageResize } from "./editor/image-resize.js";
 import { initInsertMenu } from "./editor/blocks.js";
 import { initGapInsert } from "./editor/gap-insert.js";
 import { initInlineBar } from "./editor/inline-bar.js";
@@ -21,6 +22,7 @@ initBlockBar();
 initInsertMenu();
 initGapInsert();
 initImageInsert();
+initImageResize();
 initInlineBar();
 initToolbar();
 initSettingsPanel();

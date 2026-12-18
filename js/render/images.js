@@ -1,4 +1,5 @@
 import { getAsset, isAssetPath, normalizePath } from "../assets.js";
+import { normalizeSize, sizeToCss } from "../editor/image-block.js";
 
 // Runs on sanitized HTML (DOMPurify would strip blob: URLs, so we swap afterwards).
 // Known assets get their intrinsic width/height so pagination can measure the
@@ -6,17 +7,25 @@ import { getAsset, isAssetPath, normalizePath } from "../assets.js";
 export function resolveImages(root) {
   const pending = [];
   root.querySelectorAll("img").forEach((img) => {
+    // Dragging a preview image made the browser drop it back in as a new file
+    // (a duplicate asset named after the blob: URL). Images are moved with the block bar.
+    img.draggable = false;
+    const userW = normalizeSize(img.getAttribute("width"));
+    const userH = normalizeSize(img.getAttribute("height"));
+    if (userW) img.dataset.userWidth = userW;
+    if (userH) img.dataset.userHeight = userH;
+    img.removeAttribute("width");
+    img.removeAttribute("height");
+
     const src = img.getAttribute("src") || "";
+    let natural = null;
     if (isAssetPath(src)) {
       const path = normalizePath(src);
       img.dataset.asset = path;
       const asset = getAsset(path);
       if (asset) {
         img.src = asset.url;
-        if (asset.width && asset.height) {
-          img.setAttribute("width", String(asset.width));
-          img.setAttribute("height", String(asset.height));
-        }
+        if (asset.width && asset.height) natural = { w: asset.width, h: asset.height };
       } else {
         markMissing(img, path);
       }
@@ -24,8 +33,28 @@ export function resolveImages(root) {
       // External / data images: size unknown until loaded.
       pending.push(img);
     }
+    applyImageSize(img, natural);
   });
   return pending;
+}
+
+/**
+ * Size an image box. Known natural sizes are set up front so pagination can measure the
+ * final height before the bytes are decoded. A user size may enlarge beyond the natural
+ * size; .md-body img still caps it at the content width and one page height.
+ */
+export function applyImageSize(img, natural = null) {
+  const userW = img.dataset.userWidth || "";
+  const userH = img.dataset.userHeight || "";
+  img.style.width = sizeToCss(userW);
+  img.style.height = sizeToCss(userH);
+  if (natural && !(userW && userH)) {
+    img.style.aspectRatio = `${natural.w} / ${natural.h}`;
+    if (!userW && !userH) {
+      img.setAttribute("width", String(natural.w));
+      img.setAttribute("height", String(natural.h));
+    }
+  }
 }
 
 function markMissing(img, path) {

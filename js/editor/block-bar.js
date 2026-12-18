@@ -3,13 +3,26 @@ import { blockBar, inlineBar, insertMenu, pagesStage } from "../dom.js";
 import { deleteBlock, duplicateBlock, moveBlock, openInsertMenu } from "./blocks.js";
 import { openCodeBlockEditor } from "./code-block.js";
 import { hideGapInsert } from "./gap-insert.js";
-import { currentImageAlign, IMAGE_ALIGNS, isImageBlock, setImageAlign } from "./image-align.js";
-import { commitTokensToMarkdown } from "./sync.js";
+import {
+  currentImageAlign,
+  currentImageWidth,
+  IMAGE_ALIGNS,
+  IMAGE_SIZE_PRESETS,
+  isImageBlock,
+  isImageOnlyBlock,
+  setImageAlign,
+  setImageSize,
+} from "./image-align.js";
+import { normalizeSize } from "./image-block.js";
+import { hideImageResize } from "./image-resize.js";
+import { commitTokensToMarkdown, flushActiveEdit } from "./sync.js";
 import { modifyTable } from "./table.js";
 import { state } from "../state.js";
 
 // ===== Floating Block Action Bar =====
 export function showBlockBarFor(blockEl) {
+  // Typing in the bar (e.g. the image width box): keep it for the block it belongs to.
+  if (blockBar.contains(document.activeElement)) return;
   const idx = Number(blockEl.dataset.blockIdx);
   const type = blockEl.dataset.blockType;
   const tag = blockEl.tagName;
@@ -47,6 +60,18 @@ export function showBlockBarFor(blockEl) {
     for (const a of IMAGE_ALIGNS) {
       html += `<button type="button" data-act="img-align" data-align="${a.value}" title="${a.title}" class="${cur === a.value ? "active-pill" : ""}">${a.label}</button>`;
     }
+    html += `<span class="sep"></span>`;
+  }
+
+  // Image display size (paragraphs that contain only images)
+  if (isImageOnlyBlock(blockEl)) {
+    const curW = currentImageWidth(blockEl);
+    for (const s of IMAGE_SIZE_PRESETS) {
+      const active = curW === s.value ? "active-pill" : "";
+      html += `<button type="button" data-act="img-size" data-size="${s.value}" title="${s.title || `寬度 ${s.label}`}" class="${active}">${s.label}</button>`;
+    }
+    const inputVal = curW && curW !== "custom" ? curW : "";
+    html += `<input type="text" class="img-width-input" data-act="img-width" value="${inputVal}" placeholder="寬度" title="自訂寬度：例如 320（px）或 60%，按 Enter 套用；也可拖曳圖片右下角調整">`;
     html += `<span class="sep"></span>`;
   }
 
@@ -89,7 +114,7 @@ export function showBlockBarFor(blockEl) {
 export function scheduleHideBlockBar() {
   clearTimeout(state.hideBarTimer);
   state.hideBarTimer = setTimeout(() => {
-    if (!blockBar.matches(":hover")) {
+    if (!blockBar.matches(":hover") && !blockBar.contains(document.activeElement)) {
       blockBar.classList.remove("visible");
     }
   }, 240);
@@ -100,13 +125,41 @@ export function hideFloatingBars() {
   inlineBar.classList.remove("visible");
   insertMenu.classList.remove("visible");
   hideGapInsert();
+  hideImageResize();
 }
 
 export function initBlockBar() {
   blockBar.addEventListener("mouseenter", () => clearTimeout(state.hideBarTimer));
   blockBar.addEventListener("mouseleave", scheduleHideBlockBar);
 
+  const applyWidthInput = (input) => {
+    if (state.activeBlockIdx === null) return;
+    const raw = input.value.trim();
+    const size = normalizeSize(raw);
+    if (raw && !size) {
+      input.classList.add("invalid");
+      return;
+    }
+    setImageSize(state.activeBlockIdx, { width: size });
+  };
+  blockBar.addEventListener("keydown", (e) => {
+    const input = e.target.closest('input[data-act="img-width"]');
+    if (!input) return;
+    input.classList.remove("invalid");
+    if (e.key === "Enter") {
+      e.preventDefault();
+      applyWidthInput(input);
+    } else if (e.key === "Escape") {
+      input.blur();
+    }
+  });
+
   blockBar.addEventListener("change", (e) => {
+    const widthInput = e.target.closest('input[data-act="img-width"]');
+    if (widthInput) {
+      applyWidthInput(widthInput);
+      return;
+    }
     const sel = e.target.closest('select[data-act="code-lang"]');
     if (!sel || state.activeBlockIdx === null) return;
     const tok = state.tokens[state.activeBlockIdx];
@@ -119,8 +172,10 @@ export function initBlockBar() {
   });
 
   blockBar.addEventListener("mousedown", (e) => {
+    // Save what is being typed first: the action below re-renders the preview.
+    flushActiveEdit();
     // Keep focus on active table cell when clicking toolbar buttons
-    if (e.target.tagName !== "SELECT") {
+    if (e.target.tagName !== "SELECT" && e.target.tagName !== "INPUT") {
       e.preventDefault();
     }
   });
@@ -158,6 +213,8 @@ export function initBlockBar() {
       modifyTable(idx, "align", btn.dataset.align);
     } else if (act === "img-align") {
       setImageAlign(idx, btn.dataset.align);
+    } else if (act === "img-size") {
+      setImageSize(idx, { width: btn.dataset.size });
     } else if (act === "code-edit") {
       const pre = pagesStage.querySelector(`pre[data-block-idx="${idx}"]`);
       if (pre) openCodeBlockEditor(pre);

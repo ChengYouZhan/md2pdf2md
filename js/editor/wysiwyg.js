@@ -2,7 +2,7 @@ import { pagesStage } from "../dom.js";
 import { scheduleHideBlockBar, showBlockBarFor } from "./block-bar.js";
 import { openCodeBlockEditor } from "./code-block.js";
 import { serializeBlockElement } from "./serialize.js";
-import { commitTokensToMarkdown, finalizeBlockEditOnBlur, syncBlockWithoutRerender } from "./sync.js";
+import { commitTokensToMarkdown, finalizeBlockEditOnBlur, markBlockDirty, syncBlockWithoutRerender } from "./sync.js";
 import { modifyTable } from "./table.js";
 import { state } from "../state.js";
 
@@ -34,6 +34,7 @@ export function attachEditableHandlers() {
         syncBlockWithoutRerender(block);
       });
       block.addEventListener("input", () => {
+        markBlockDirty(block);
         if (state.isComposing) return;
         clearTimeout(state.syncTimer);
         state.syncTimer = setTimeout(() => syncBlockWithoutRerender(block), 120);
@@ -80,6 +81,7 @@ export function attachEditableHandlers() {
           syncBlockWithoutRerender(block);
         });
         cell.addEventListener("input", () => {
+          markBlockDirty(block);
           if (state.isComposing) return;
           clearTimeout(state.syncTimer);
           state.syncTimer = setTimeout(() => syncBlockWithoutRerender(block), 120);

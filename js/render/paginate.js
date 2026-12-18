@@ -281,7 +281,13 @@ export function paginateAndRender() {
   // Assemble final pages
   const today = new Date().toISOString().slice(0, 10);
   const totalPages = pagesData.length;
-  pagesStage.innerHTML = "";
+  // Removing a focused block fires blur synchronously; sync.js ignores blur while this is set.
+  state.rendering = true;
+  try {
+    pagesStage.innerHTML = "";
+  } finally {
+    state.rendering = false;
+  }
 
   pagesData.forEach((nodes, idx) => {
     const ctx = {

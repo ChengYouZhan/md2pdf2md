@@ -1,6 +1,7 @@
 import { pagesStage } from "../dom.js";
 import { state } from "../state.js";
 import { escapeXml } from "../utils.js";
+import { emitImageBlock, imageBlockFromElement, imageFromElement, imageTag } from "./image-block.js";
 
 // ===== Block-Indexed Serializer (DOM -> Markdown) =====
 export function serializeInline(node, inTableCell = false) {
@@ -20,6 +21,8 @@ export function serializeInline(node, inTableCell = false) {
   }
   if (tag === "BR") return inTableCell ? "<br>" : "\n";
   if (tag === "IMG") {
+    // A user-set size can only be expressed as HTML.
+    if (node.dataset.userWidth || node.dataset.userHeight) return imageTag(imageFromElement(node));
     // Always write the project path back, never the transient blob: URL.
     const src = node.dataset.asset || node.getAttribute("src") || "";
     if (!src) return "";
@@ -155,10 +158,29 @@ export function serializeTableFromBlockIdx(blockIdx, activeTableEl = null) {
   return [headerLine, alignLine, ...sortedRows].join("\n") + "\n";
 }
 
+/**
+ * Trailing newlines for a block rewritten as `body`. The block's own trailing newlines are
+ * kept exactly (marked often leaves them to the following space token, so defaulting to
+ * "\n" added one more blank line on every edit). An HTML block runs until a blank line, so
+ * one is guaranteed when `body` is HTML and more content follows.
+ */
+export function blockTrailing(idx, body) {
+  const origRaw = state.tokens[idx] ? state.tokens[idx].raw : "";
+  let trailing = origRaw.match(/\n*$/)[0];
+  if (body.trimStart().startsWith("<")) {
+    const next = state.tokens[idx + 1];
+    const following = trailing + (next && next.type === "space" ? next.raw.match(/^\n*/)[0] : "");
+    const hasMore = state.tokens.slice(idx + 1).some((t) => t.type !== "space");
+    const newlines = (following.match(/\n/g) || []).length;
+    if (hasMore && newlines < 2) trailing += "\n".repeat(2 - newlines);
+  }
+  return trailing;
+}
+
 export function serializeBlockElement(blockEl) {
   const idx = Number(blockEl.dataset.blockIdx);
   const origRaw = state.tokens[idx] ? state.tokens[idx].raw : "";
-  const trailingNl = origRaw.match(/\n+$/)?.[0] || "\n";
+  const trailingNl = origRaw.match(/\n*$/)[0];
   const tag = blockEl.tagName;
 
   if (tag === "TABLE") {
@@ -173,9 +195,14 @@ export function serializeBlockElement(blockEl) {
   }
 
   if (tag === "P") {
+    const imageBlock = imageBlockFromElement(blockEl);
     const align = paragraphAlign(blockEl);
-    if (align !== "left") return `${serializeAlignedParagraph(blockEl, align)}${trailingNl}`;
-    return `${serializeInline(blockEl).trim()}${trailingNl}`;
+    const body = imageBlock
+      ? emitImageBlock(imageBlock)
+      : align !== "left"
+        ? serializeAlignedParagraph(blockEl, align)
+        : serializeInline(blockEl).trim();
+    return `${body}${blockTrailing(idx, body)}`;
   }
 
   if (tag === "BLOCKQUOTE") {
@@ -209,11 +236,7 @@ export function paragraphAlign(blockEl) {
 }
 
 export function imageTagHtml(img) {
-  const src = img.dataset.asset || img.getAttribute("src") || "";
-  const alt = img.getAttribute("alt") || "";
-  const title = img.getAttribute("title");
-  const titleAttr = title && !img.classList.contains("img-missing") ? ` title="${escapeXml(title)}"` : "";
-  return `<img src="${escapeXml(src)}" alt="${escapeXml(alt)}"${titleAttr}>`;
+  return imageTag(imageFromElement(img));
 }
 
 const INLINE_HTML_TAGS = new Set(["STRONG", "B", "EM", "I", "DEL", "S", "CODE"]);
