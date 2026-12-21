@@ -1,3 +1,4 @@
+import { sha256 } from "./sha256.js";
 // ===== Image Asset Store =====
 // Images live in memory as Blobs keyed by their project-relative path
 // (e.g. "assets/3fa2c1d4e5b6.png"). Markdown always references that path;
@@ -92,7 +93,8 @@ export function isAssetPath(path) {
 }
 
 async function sha256Hex(buf) {
-  const digest = await crypto.subtle.digest("SHA-256", buf);
+  // crypto.subtle only exists on HTTPS / localhost; plain-HTTP intranet hosts need the JS version.
+  const digest = globalThis.crypto?.subtle ? await crypto.subtle.digest("SHA-256", buf) : sha256(buf);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
