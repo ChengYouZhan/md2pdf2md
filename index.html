@@ -32,8 +32,8 @@
   </div>
 
   <div class="view-switch" id="view-switch">
-    <button data-mode="split" class="active">雙欄</button>
-    <button data-mode="preview">僅預覽</button>
+    <button data-mode="split">雙欄</button>
+    <button data-mode="preview" class="active">僅預覽</button>
     <button data-mode="editor">僅編輯</button>
   </div>
 
@@ -235,7 +235,7 @@
   <div class="drawer-backdrop" id="drawer-backdrop"></div>
 
   <!-- Editor & Paginated WYSIWYG Preview -->
-  <div class="workspace" id="workspace">
+  <div class="workspace mode-preview" id="workspace">
     <div class="editor-pane">
       <div class="pane-header">
         <span id="file-label">Markdown 編輯區（支援雙向同步、拖曳 .md 與貼上圖片）</span>

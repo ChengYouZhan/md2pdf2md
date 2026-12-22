@@ -2,7 +2,7 @@ import { addImageFile, clearAssets, isImageFile, referencedAssetPaths } from "..
 import { DEFAULTS } from "../config.js";
 import { dropOverlay, el, fileLabel, filePicker, mdInput } from "../dom.js";
 import { ASSET_DRAG_TYPE, insertDroppedImages, insertExistingAsset } from "../editor/image-insert.js";
-import { pushHistory } from "../history.js";
+import { resetHistory } from "../history.js";
 import { pdfImageRef } from "../pdf/heuristics.js";
 import { describePdfError, ImportCancelled, importPdf, loadPdfjs } from "../pdf/import.js";
 import { buildProject, isProjectFile, openProjectBytes, PROJECT_EXT, saveProjectFile } from "../project/mdproject.js";
@@ -21,7 +21,8 @@ function setDocument(markdown, displayName, baseName) {
   state.currentFileName = baseName;
   document.title = baseName || "MD2PDF2MD";
   fileLabel.textContent = `目前檔案：${displayName}`;
-  pushHistory(mdInput.value);
+  // Undoing into the previous document would mix the two.
+  resetHistory(mdInput.value);
 }
 
 /** Preload pdf.js as soon as a PDF might be coming (picker opened, PDF dragged in). */

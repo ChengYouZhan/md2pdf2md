@@ -17,6 +17,14 @@ export function pushHistory(mdText) {
   updateUndoRedoButtons();
 }
 
+/** Start over with a new document. */
+export function resetHistory(mdText) {
+  history.stack = [];
+  history.index = -1;
+  state.pinnedBlockIdx = null;
+  pushHistory(mdText);
+}
+
 export function updateUndoRedoButtons() {
   btnUndo.disabled = history.index <= 0;
   btnRedo.disabled = history.index >= history.stack.length - 1;

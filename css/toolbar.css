@@ -137,3 +137,9 @@
 .btn-primary:hover {
   background: var(--accent-hover);
 }
+
+@media (max-width: 768px) {
+  .actions {
+    flex-wrap: wrap;
+  }
+}
