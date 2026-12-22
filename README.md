@@ -32,6 +32,7 @@
   - **Lossless round trip**: PDFs exported by this tool carry the Markdown source (plus theme / watermark / header settings) as invisible text on page 1. Opening such a PDF restores the exact source. Toggle in **⚙ 設定 → PDF 內嵌原始碼**.
   - **Best-effort for any other PDF**: text is extracted with `pdf.js`, and structure is inferred from font size, weight, indentation and alignment — headings, paragraphs (re-joined across lines and pages), bullet / numbered / nested lists, blockquotes, code blocks, simple tables, bold / italic / inline code and links. Headers, footers, page numbers and rotated watermarks are removed.
   - **Images** are cropped from the page and placed near their original position; images side by side stay side by side, and overlapping ones become one picture. Pages without text are imported as page images. Slide decks keep one slide per page.
+  - **Tables with borders** are rebuilt from the lines drawn in the PDF, so columns, wrapped cells, and pictures inside cells land in the right place. Tables with merged cells are written as HTML (Markdown has no merged cells): their text can be edited in the preview, but rows and columns can only be changed in the source. Tables without borders are still guessed from text alignment.
   - A report lists what was recovered, what was dropped (icons, backgrounds, colors, fonts, exact layout) and what needs checking (tables, multi-column layouts).
 - **Rich Header & Footer**:
   - Independent Left / Center / Right slots for both Header and Footer, with optional divider lines.
@@ -80,7 +81,7 @@ js/
   utils.js              Small helpers (escapeXml, hexToRgba)
   render/               Theme & watermark, Markdown pre-processing, pagination
   editor/               WYSIWYG editing: serializer, sync, block bar, tables, code blocks, insert menu
-  pdf/                  PDF import: embed.js (hidden source), extract.js (pdf.js), heuristics.js (layout → Markdown), import.js
+  pdf/                  PDF import: embed.js (hidden source), extract.js (pdf.js), tables.js (borders → cells), heuristics.js (layout → Markdown), import.js
   project/              .mdproject packing / unpacking
   ui/                   Settings panel, toolbar, file open / save / drag & drop, import report dialog
 ```

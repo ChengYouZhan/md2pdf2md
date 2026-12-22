@@ -130,7 +130,7 @@ export function paginateAndRender() {
     }
 
     if (renderedEl.tagName === "TABLE") {
-      const rows = renderedEl.querySelectorAll("tbody > tr");
+      const rows = renderedEl.querySelectorAll("tbody > tr, tfoot > tr");
       rows.forEach((tr, rIdx) => {
         tr.dataset.rowIndex = String(rIdx);
       });
@@ -221,13 +221,23 @@ export function paginateAndRender() {
       probeBody.removeChild(node);
 
       const thead = node.querySelector("thead");
-      const tbody = node.querySelector("tbody") || node;
-      const rows = Array.from(tbody.querySelectorAll(":scope > tr"));
+      const colgroup = node.querySelector(":scope > colgroup");
+      const caption = node.querySelector(":scope > caption");
+      // Rows joined by a merged cell stay on one page.
+      const groups = [];
+      let joined = 0;
+      for (const row of node.querySelectorAll(":scope > tbody > tr, :scope > tfoot > tr")) {
+        if (joined > 0) groups[groups.length - 1].push(row);
+        else groups.push([row]);
+        joined = Math.max(joined, ...Array.from(row.children, (c) => c.rowSpan || 1)) - 1;
+      }
 
       function makeChunkTable() {
         const t = document.createElement("table");
         t.dataset.blockIdx = node.dataset.blockIdx;
-        t.dataset.blockType = "table";
+        t.dataset.blockType = node.dataset.blockType;
+        if (caption) t.appendChild(caption.cloneNode(true));
+        if (colgroup) t.appendChild(colgroup.cloneNode(true));
         if (thead) t.appendChild(thead.cloneNode(true));
         const tb = document.createElement("tbody");
         t.appendChild(tb);
@@ -237,10 +247,10 @@ export function paginateAndRender() {
       let { t: chunkTable, tb: chunkBody } = makeChunkTable();
       probeBody.appendChild(chunkTable);
 
-      for (const row of rows) {
-        chunkBody.appendChild(row);
+      for (const group of groups) {
+        chunkBody.append(...group);
         if (measureContentHeight(probeBody) > maxBodyHeight) {
-          chunkBody.removeChild(row);
+          group.forEach((row) => row.remove());
           if (chunkBody.children.length === 0) {
             probeBody.removeChild(chunkTable);
             if (probeBody.children.length > 0) commitCurrentPage();
@@ -248,7 +258,7 @@ export function paginateAndRender() {
             commitCurrentPage();
           }
           ({ t: chunkTable, tb: chunkBody } = makeChunkTable());
-          chunkBody.appendChild(row);
+          chunkBody.append(...group);
           probeBody.appendChild(chunkTable);
         }
       }

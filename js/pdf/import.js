@@ -2,7 +2,7 @@
 // otherwise best-effort structure recovery from the text layer, plus its images.
 import { decodeEmbedded } from "./embed.js";
 import { extractPdf } from "./extract.js";
-import { pagesToMarkdown } from "./heuristics.js";
+import { pagesToMarkdown, pdfImageRef } from "./heuristics.js";
 
 export { ImportCancelled, loadPdfjs } from "./extract.js";
 
@@ -30,7 +30,9 @@ export async function importPdf(file, onProgress, signal = {}) {
   }
   const printedAsImage = PRINTED_AS_IMAGE.test(producer) && pages.every((p) => !p.hasText);
   const { md, report } = pagesToMarkdown(pages, images, { imageStats, printedAsImage });
-  return { md, report, images };
+  // Pictures behind a table are left out of the text: do not import them either.
+  const used = images.filter((im) => md.includes(`(${pdfImageRef(im.id)})`) || md.includes(`"${pdfImageRef(im.id)}"`));
+  return { md, report, images: used };
 }
 
 export function describePdfError(err) {

@@ -1,5 +1,7 @@
 // PDF extraction with pdf.js (loaded lazily, only when a PDF is opened):
 // positioned text items, plus the images drawn on each page (cropped from a page render).
+import { findRuledTables } from "./tables.js";
+
 const PDFJS_VERSION = "6.5.438";
 const PDFJS_BASE = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build`;
 
@@ -99,6 +101,127 @@ function imageBoxes(pdfjs, ops, vp) {
     }
   }
   return boxes;
+}
+
+// ===== Straight lines (table borders) =====
+const MIN_LINE_PT = 4;
+const MAX_LINE_THICKNESS = 2.5;
+const MAX_FILL_EDGES = 400; // more than this is artwork
+const isWhite = (color) => /^#f[c-f]f[c-f]f[c-f]$/i.test(color || "");
+
+/** Horizontal and vertical lines drawn on the page: [{ vertical, pos, from, to }]. */
+function ruledLines(pdfjs, ops, vp) {
+  const O = pdfjs.OPS;
+  const strokes = new Set([O.stroke, O.closeStroke, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke]);
+  const fills = new Set([O.fill, O.eoFill]);
+  const out = [];
+  const stack = [];
+  let st = { ctm: IDENTITY, stroke: "#000000", fill: "#000000" };
+
+  const addLine = (x0, y0, x1, y1) => {
+    const dx = Math.abs(x1 - x0);
+    const dy = Math.abs(y1 - y0);
+    if (dy <= 0.5 && dx >= MIN_LINE_PT) out.push({ vertical: false, pos: (y0 + y1) / 2, from: Math.min(x0, x1), to: Math.max(x0, x1) });
+    else if (dx <= 0.5 && dy >= MIN_LINE_PT) out.push({ vertical: true, pos: (x0 + x1) / 2, from: Math.min(y0, y1), to: Math.max(y0, y1) });
+  };
+  const addPath = (data, filled) => {
+    // Path data: 0 = move, 1 = line, 2 = cubic, 3 = quadratic, 4 = close
+    let sub = [];
+    let curved = false;
+    const edges = []; // straight outline edges of filled shapes
+    const finish = (closed) => {
+      const line = filled ? (...e) => edges.push(e) : addLine;
+      for (let k = 1; k < sub.length; k++) if (!sub[k].jump) line(...sub[k - 1], ...sub[k]);
+      // Filling closes a shape by itself.
+      if ((closed || filled) && sub.length > 2 && !curved) line(...sub[sub.length - 1], ...sub[0]);
+    };
+    const point = (x, y) => vp.convertToViewportPoint(...apply(st.ctm, x, y));
+    for (let i = 0; i < data.length; ) {
+      const op = data[i++];
+      if (op === 0) {
+        finish(false);
+        sub = [point(data[i], data[i + 1])];
+        curved = false;
+        i += 2;
+      } else if (op === 1) {
+        sub.push(point(data[i], data[i + 1]));
+        i += 2;
+      } else if (op === 2 || op === 3) {
+        const curve = [sub[sub.length - 1]];
+        for (let n = op === 2 ? 3 : 2; n > 0; n--, i += 2) curve.push(point(data[i], data[i + 1]));
+        const end = curve[curve.length - 1];
+        // Some printer drivers write straight borders as flat curves.
+        if (!curve[0] || ![0, 1].some((axis) => curve.every((q) => Math.abs(q[axis] - end[axis]) < 0.02))) {
+          end.jump = true;
+          curved = true;
+        }
+        sub.push(end);
+      } else if (op === 4) {
+        finish(true);
+        sub = [sub[0]];
+      } else {
+        return; // unknown format
+      }
+    }
+    finish(false);
+    if (filled) addFilledLines(edges);
+  };
+  // Borders are often filled shapes (thin bars, frames, open frames): wherever two parallel
+  // edges run close together, the ink between them is a line.
+  const addFilledLines = (edges) => {
+    if (edges.length > MAX_FILL_EDGES) return;
+    for (const vertical of [false, true]) {
+      const [along, across] = vertical ? [1, 0] : [0, 1];
+      const list = edges
+        .filter((e) => Math.abs(e[across] - e[across + 2]) < 0.02)
+        .map((e) => ({ pos: e[across], from: Math.min(e[along], e[along + 2]), to: Math.max(e[along], e[along + 2]) }));
+      for (let i = 0; i < list.length; i++) {
+        for (let k = i + 1; k < list.length; k++) {
+          const gap = Math.abs(list[i].pos - list[k].pos);
+          if (gap < 0.02 || gap > MAX_LINE_THICKNESS) continue;
+          const from = Math.max(list[i].from, list[k].from);
+          const to = Math.min(list[i].to, list[k].to);
+          if (to - from >= MIN_LINE_PT) out.push({ vertical, pos: (list[i].pos + list[k].pos) / 2, from, to });
+        }
+      }
+    }
+  };
+
+  for (let i = 0; i < ops.fnArray.length; i++) {
+    const args = ops.argsArray[i] || [];
+    switch (ops.fnArray[i]) {
+      case O.save:
+        stack.push({ ...st });
+        break;
+      case O.restore:
+      case O.paintFormXObjectEnd:
+        st = stack.pop() || st;
+        break;
+      case O.transform:
+        st.ctm = mul(st.ctm, args);
+        break;
+      case O.paintFormXObjectBegin:
+        stack.push({ ...st });
+        if (args[0] && args[0].length === 6) st.ctm = mul(st.ctm, args[0]);
+        break;
+      case O.setStrokeRGBColor:
+        st.stroke = args[0];
+        break;
+      case O.setFillRGBColor:
+        st.fill = args[0];
+        break;
+      case O.constructPath: {
+        const [paint, [data] = []] = args;
+        if (!data || typeof data.length !== "number") break;
+        if (strokes.has(paint) && !isWhite(st.stroke)) addPath(data, false);
+        else if (fills.has(paint) && !isWhite(st.fill)) addPath(data, true);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return out;
 }
 
 const area = (b) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.bottom - b.top);
@@ -378,7 +501,7 @@ export async function extractPdf(data, onProgress = () => {}, signal = {}, decid
         const mostlyCjk = cjkChars > 0 && cjkChars * 2 >= it.str.replace(/\s/g, "").length;
         items.push({
           // Some fonts map CJK glyphs to look-alike Kangxi / radical code points.
-          str: it.str.replace(/[\u2e80-\u2fdf]/g, (ch) => ch.normalize("NFKC")),
+          str: it.str.replace(/[\u2e80-\u2fdf]/g, (ch) => ch.normalize("NFKC")).replace(/\u31d0/g, "一"),
           x: e,
           baseline: vp.height - f,
           w: it.width,
@@ -410,7 +533,7 @@ export async function extractPdf(data, onProgress = () => {}, signal = {}, decid
       const boxes = mergeBoxes(placed.filter((b) => !backgrounds.includes(b)), vp.width);
       const textChars = items.reduce((n, it) => n + it.str.replace(/\s/g, "").length, 0);
 
-      pages.push({ width: vp.width, height: vp.height, items, links, rawImageCount, imageCount: rawImageCount, hasDrawing, hasText, textChars, backgrounds, boxes });
+      pages.push({ width: vp.width, height: vp.height, items, links, rawImageCount, imageCount: rawImageCount, hasDrawing, hasText, textChars, tables: findRuledTables(ruledLines(pdfjs, ops, vp), items), backgrounds, boxes });
       page.cleanup();
     }
 

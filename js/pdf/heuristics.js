@@ -7,6 +7,9 @@
 // bold/italic/code spans, links), drop page furniture (headers, footers, page
 // numbers, watermarks) and report everything that was dropped or uncertain.
 
+import { escapeXml } from "../utils.js";
+import { cellOfItem, splitAtCells } from "./tables.js";
+
 const CJK = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/;
 const BULLET_RE = /^\s*([•●○◦▪▫■□‣⁃∙·\-–—*+])\s+/;
 const ORDERED_RE = /^\s*(\d{1,3})(?:[.)]\s+|、\s*)/;
@@ -153,8 +156,8 @@ function plainText(items) {
   return out;
 }
 
-// Inline Markdown for a run of items: **bold**, *italic*, `code`, [text](url).
-function inlineMarkdown(items, { skipMono = false } = {}) {
+// Inline Markdown (or HTML) for a run of items: **bold**, *italic*, `code`, [text](url).
+function inlineMarkdown(items, { skipMono = false, html = false } = {}) {
   const runs = [];
   let prev = null;
   for (const it of items) {
@@ -177,6 +180,15 @@ function inlineMarkdown(items, { skipMono = false } = {}) {
     const core = raw.trim();
     if (!core) {
       out += raw;
+      continue;
+    }
+    if (html) {
+      let h = escapeXml(core);
+      if (r.it.mono && !skipMono) h = `<code>${h}</code>`;
+      if (r.it.italic) h = `<em>${h}</em>`;
+      if (r.it.bold) h = `<strong>${h}</strong>`;
+      if (r.it.link) h = `<a href="${escapeXml(r.it.link)}">${h}</a>`;
+      out = r.spaceBefore ? joinFragments(out, lead + h + trail) : out + lead + h + trail;
       continue;
     }
     let s = r.it.mono && !skipMono ? `\`${core.replace(/`/g, "")}\`` : escapeInline(core);
@@ -353,7 +365,7 @@ function stripItemsPrefix(items) {
 /** Group images that stand side by side (sorted by page and top) into rows, left to right. */
 function imageRows(images) {
   const beside = (a, b) =>
-    !a.whole && !b.whole && a.page === b.page &&
+    !a.whole && !b.whole && !a.table && !b.table && a.page === b.page &&
     Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.bottom - a.top, b.bottom - b.top);
   const rows = [];
   for (const im of images) {
@@ -368,6 +380,96 @@ function imageRows(images) {
 /** Slides: every page is wider than tall. */
 const isSlideDeck = (pages) => pages.length > 1 && pages.every((p) => p.width > p.height * 1.2);
 
+// ---------- ruled tables ----------
+
+/** Whether a line was wrapped at the cell edge: the next word would not have fit. */
+function wrapsInCell(line, next, cell) {
+  const word = next.text.trim().match(/^[^\s\u2e80-\u9fff\uff00-\uffef]+|^./u)?.[0] || "";
+  const width = CJK.test(word) ? line.size : word.length * line.size * 0.5;
+  return line.x1 + width > cell.x1 - line.size * 0.3;
+}
+
+/** Text and images of one cell, on one source line. */
+function cellContent(cell, html) {
+  const opts = { html };
+  const parts = [
+    ...cell.lines.map((line) => ({ top: line.top, line })),
+    ...cell.images.map((im) => ({ top: im.top, im })),
+  ].sort((a, b) => a.top - b.top);
+  let out = "";
+  let prev = null;
+  for (const p of parts) {
+    let s;
+    if (p.im) {
+      const share = Math.min(100, Math.max(5, Math.round(((p.im.x1 - p.im.x0) / (cell.x1 - cell.x0)) * 100)));
+      s = `<img src="${pdfImageRef(p.im.id)}" alt="${p.im.name}" width="${share}%">`;
+    } else {
+      s = inlineMarkdown(p.line.items, opts);
+      if (!html) s = s.replace(/\|/g, "\\|");
+    }
+    if (!out) out = s;
+    else if (p.line && prev && prev.line && wrapsInCell(prev.line, p.line, cell)) out = joinParagraphLines(out, s);
+    else out += `<br>${s}`;
+    prev = p;
+  }
+  // Bold text over several lines is one bold run.
+  return html ? out.replace(/<\/strong>( ?|<br>)<strong>/g, "$1") : out.replace(/\*\*( ?|<br>)\*\*/g, "$1");
+}
+
+function ruledTableGrid(table) {
+  const grid = Array.from({ length: table.rows }, () => Array(table.cols).fill(""));
+  for (const c of table.cells) grid[c.row][c.col] = cellContent(c, false);
+  return grid;
+}
+
+/** Markdown has no merged cells, so these tables are written as HTML (no blank lines inside). */
+function ruledTableHtml(table) {
+  const total = table.colWidths.reduce((a, b) => a + b, 0);
+  const cols = table.colWidths.map((w) => `<col width="${Math.max(1, Math.round((w / total) * 100))}%">`).join("");
+  const rows = Array.from({ length: table.rows }, () => []);
+  for (const c of table.cells) {
+    const span = (c.colspan > 1 ? ` colspan="${c.colspan}"` : "") + (c.rowspan > 1 ? ` rowspan="${c.rowspan}"` : "");
+    rows[c.row].push(`<td${span}>${cellContent(c, true)}</td>`);
+  }
+  return `<table>\n<colgroup>${cols}</colgroup>\n${rows.map((r) => `<tr>${r.join("")}</tr>`).join("\n")}\n</table>`;
+}
+
+/** Move text and images that lie in a ruled table from the page into its cells. */
+function fillTables(pages, images, stats) {
+  const tables = [];
+  const free = new Set(images);
+  const restPages = pages.map((page, i) => {
+    if (!page.tables || !page.tables.length) return page;
+    const own = page.tables.map((t) => ({ ...t, page: i, cells: t.cells.map((c) => ({ ...c, items: [], images: [] })) }));
+    const items = page.items.filter((it) => {
+      for (const t of own) {
+        if (!cellOfItem(t, it)) continue;
+        for (const part of splitAtCells(t, it)) cellOfItem(t, part)?.items.push(part);
+        return false;
+      }
+      return true;
+    });
+    for (const im of images) {
+      if (im.page !== i || im.whole) continue;
+      const size = (im.x1 - im.x0) * (im.bottom - im.top);
+      const shared = (b) =>
+        Math.max(0, Math.min(im.x1, b.x1) - Math.max(im.x0, b.x0)) * Math.max(0, Math.min(im.bottom, b.bottom) - Math.max(im.top, b.top));
+      const t = own.find((o) => shared(o) > size * 0.7);
+      if (!t) continue;
+      free.delete(im);
+      const cell = t.cells.find((c) => shared(c) > size * 0.7);
+      if (cell) cell.images.push(im);
+      else stats.behindTables++; // spans several cells: a picture behind the table
+    }
+    for (const t of own) {
+      for (const c of t.cells) c.lines = buildLines({ items: c.items, links: page.links }, i, stats);
+      tables.push(t);
+    }
+    return { ...page, items };
+  });
+  return { pages: restPages, tables, images: images.filter((im) => free.has(im)) };
+}
+
 /** Placeholder target for an extracted image; the importer swaps in the asset path. */
 export const pdfImageRef = (id) => `pdf-image:${id}`;
 
@@ -376,7 +478,7 @@ export const pdfImageRef = (id) => `pdf-image:${id}`;
  * @param images  extracted images [{ id, page, top, whole, name }], placed by position
  */
 export function pagesToMarkdown(pages, images = [], extra = {}) {
-  const stats = { watermarkItems: 0, tinyItems: 0, headerFooterLines: 0 };
+  const stats = { watermarkItems: 0, tinyItems: 0, headerFooterLines: 0, behindTables: 0 };
   const report = {
     mode: "heuristic",
     pages: pages.length,
@@ -390,20 +492,30 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
     notes: [],
   };
 
+  const imageCounts = pages.map((p) => p.imageCount || 0);
+  const placed = fillTables(pages, images, stats);
+  const { tables } = placed;
+  const importedImages = images.filter((im) => !im.whole).length - stats.behindTables;
+  pages = placed.pages;
+  images = placed.images;
   let pagesLines = pages.map((p, i) => buildLines(p, i, stats));
   pagesLines = removeHeadersFooters(pagesLines, pages, stats);
 
   pages.forEach((p, i) => {
-    report.images += p.imageCount || 0;
-    if (pagesLines[i].length === 0 && (p.imageCount || 0) > 0) report.scannedPages.push(i + 1);
+    report.images += imageCounts[i];
+    if (pagesLines[i].length === 0 && imageCounts[i] > 0 && !tables.some((t) => t.page === i)) report.scannedPages.push(i + 1);
   });
 
   // Images in reading order: (page, top). Each is emitted right before the first line below it.
   const pending = [...images].sort((a, b) => a.page - b.page || a.top - b.top || a.x0 - b.x0);
-  report.importedImages = pending.filter((im) => !im.whole).length;
+  report.importedImages = importedImages;
   report.pageImages = pending.filter((im) => im.whole).map((im) => im.page + 1);
   const slides = isSlideDeck(pages);
-  const rows = imageRows(pending);
+  // Tables wait for their place in the text the same way images do.
+  const rows = imageRows(
+    [...pending, ...tables.map((t) => ({ table: t, page: t.page, top: t.top, bottom: t.bottom, x0: t.x0, x1: t.x1 }))]
+      .sort((a, b) => a.page - b.page || a.top - b.top || a.x0 - b.x0)
+  );
   const rowBlock = (row) => {
     if (row.length === 1) return singleImage(row[0]);
     // Side by side, keeping their relative widths.
@@ -432,6 +544,7 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
     const skippedParts = [];
     if (skipped.tiny) skippedParts.push(`${skipped.tiny} 個小圖示`);
     if (skipped.repeated) skippedParts.push(`${skipped.repeated} 個頁首頁尾重複圖片`);
+    if (stats.behindTables) skippedParts.push(`${stats.behindTables} 張表格底圖`);
     if (skipped.background) skippedParts.push(`${skipped.background} 個整頁背景`);
     if (skippedParts.length) r.notes.push(`已略過 ${skippedParts.join("、")}。`);
     if (extra.printedAsImage) {
@@ -442,7 +555,7 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
   };
 
   const lines = pagesLines.flat();
-  if (!lines.length) {
+  if (!lines.length && !tables.length) {
     if (!pending.length) {
       report.notes.push("找不到可擷取的文字。這份 PDF 可能是掃描影像，需要文字辨識（OCR），目前尚未支援。");
       return { md: "", report };
@@ -456,7 +569,7 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
     return finishNotes(out.join("\n\n") + "\n");
   }
 
-  const body = detectBodySize(lines);
+  const body = detectBodySize([...lines, ...tables.flatMap((t) => t.cells.flatMap((c) => c.lines))]);
   const levels = headingLevels(lines, body);
   const lineGaps = [];
   for (let i = 1; i < lines.length; i++) {
@@ -471,8 +584,8 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
   // A couple of gaps say little about the line spacing: they may be separate paragraphs.
   const measuredStep = sortedGaps.length ? sortedGaps[Math.floor(sortedGaps.length * 0.2)] : body * 1.5;
   const lineStep = sortedGaps.length < 4 ? Math.min(measuredStep, body * 1.8) : measuredStep;
-  const leftEdge = detectLeftEdge(lines.filter((l) => Math.abs(l.size - body) < 1 && !l.mono), body);
   const bodyLines = lines.filter((l) => Math.abs(l.size - body) < 1 && !l.mono);
+  const leftEdge = detectLeftEdge(bodyLines.length ? bodyLines : lines, body);
   const x1s = bodyLines.map((l) => l.x1).sort((a, b) => a - b);
   const rightEdge = x1s.length ? x1s[Math.floor(x1s.length * 0.9)] : Infinity;
   const isIndented = (l) => l.x0 > leftEdge + body * 0.8;
@@ -588,6 +701,33 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
     currentPage = page;
   };
 
+  // A plain table that goes on at the top of the next page is one table.
+  let lastTable = null;
+  let ruledCount = 0;
+  const pushTable = (t) => {
+    report.counts.tables++;
+    ruledCount++;
+    if (t.merged) {
+      blocks.push(ruledTableHtml(t));
+      return;
+    }
+    const grid = ruledTableGrid(t);
+    const continued =
+      lastTable && !slides && lastTable.index === blocks.length - 1 && t.page === lastTable.page + 1 && t.cols === lastTable.cols &&
+      t.colWidths.every((w, i) => Math.abs(w - lastTable.colWidths[i]) < 4);
+    if (continued) {
+      const sameHead = grid[0].join("|") === lastTable.grid[0].join("|");
+      lastTable.grid.push(...(sameHead ? grid.slice(1) : grid));
+      lastTable.page = t.page;
+      blocks[lastTable.index] = tableMarkdown(lastTable.grid);
+      report.counts.tables--;
+      ruledCount--;
+      return;
+    }
+    blocks.push(tableMarkdown(grid));
+    lastTable = { grid, index: blocks.length - 1, page: t.page, cols: t.cols, colWidths: t.colWidths };
+  };
+
   const emitImagesBefore = (l) => {
     // An image starting level with a line stands beside it: finish that text first.
     const isAbove = (im) => l === null || im.page < l.page || (im.page === l.page && im.top < l.top - body * 0.5);
@@ -597,7 +737,8 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
       enterPage(row[0].page);
       // A whole-page image stands for its own page.
       if (row[0].whole) pageBreak();
-      blocks.push(rowBlock(row));
+      if (row[0].table) pushTable(row[0].table);
+      else blocks.push(rowBlock(row));
       if (row[0].whole) pageBreak();
     }
   };
@@ -605,10 +746,11 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     const before = blocks.length;
+    const waiting = rows.length;
     emitImagesBefore(l);
     enterPage(l.page);
-    // Nothing continues across an image (paragraphs, wrapped headings, lists).
-    const prev = blocks.length === before ? lines[i - 1] : null;
+    // Nothing continues across an image or a table (paragraphs, wrapped headings, lists).
+    const prev = blocks.length === before && rows.length === waiting ? lines[i - 1] : null;
     const samePage = prev && prev.page === l.page;
     const gap = samePage ? l.baseline - prev.baseline : Infinity;
     const bigGap = gap > lineStep * 1.15;
@@ -714,7 +856,9 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
   const md = blocks.join("\n\n") + "\n";
   report.counts.links = (md.match(/\]\((https?:|mailto:)/g) || []).length;
 
-  if (report.counts.tables) report.notes.push(`偵測到 ${report.counts.tables} 個表格：欄位是依文字對齊推測的，跨行的儲存格可能被拆開，請檢查。`);
+  const guessed = report.counts.tables - ruledCount;
+  if (ruledCount) report.notes.push(`已依框線還原 ${ruledCount} 個表格。${tables.some((t) => t.merged) ? "有合併儲存格的表格以 HTML 表格表示。" : ""}`);
+  if (guessed) report.notes.push(`${ruledCount ? "另外" : ""}偵測到 ${guessed} 個沒有框線的表格：欄位是依文字對齊推測的，跨行的儲存格可能被拆開，請檢查。`);
   report.scannedPages = report.scannedPages.filter((n) => !report.pageImages.includes(n));
   if (report.scannedPages.length) report.notes.push(`第 ${report.scannedPages.join("、")} 頁沒有文字層，可能是掃描影像，內容未擷取。`);
   if (stats.watermarkItems) report.notes.push(`已移除 ${stats.watermarkItems} 段旋轉文字（判定為浮水印）。`);

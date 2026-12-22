@@ -40,7 +40,7 @@ export function showBlockBarFor(blockEl) {
   }
 
   // Table controls
-  if (tag === "TABLE") {
+  if (tag === "TABLE" && type !== "html") {
     html += `
       <button type="button" data-act="tbl-add-row" title="新增一列">＋列</button>
       <button type="button" data-act="tbl-add-col" title="新增一欄">＋欄</button>

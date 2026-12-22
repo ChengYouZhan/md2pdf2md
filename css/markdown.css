@@ -114,6 +114,11 @@
   background: var(--doc-tr-even);
 }
 
+/* Striping makes no sense across merged cells */
+.md-body table[data-block-type="html"] tr:nth-child(even) td {
+  background: none;
+}
+
 .md-body td[align="center"],
 .md-body td[style*="text-align: center"],
 .md-body td[style*="text-align:center"] {

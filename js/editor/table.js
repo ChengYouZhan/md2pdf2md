@@ -34,6 +34,8 @@ export function rebuildTableMarkdown({ header, aligns, rows }) {
 }
 
 export function modifyTable(blockIdx, action, param) {
+  // Rows and columns of an HTML table cannot be changed safely around merged cells.
+  if (state.tokens[blockIdx]?.type === "html") return;
   const data = parseTableToken(blockIdx);
   if (!data) return;
 

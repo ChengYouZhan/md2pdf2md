@@ -177,11 +177,54 @@ export function blockTrailing(idx, body) {
   return trailing;
 }
 
+// ===== HTML tables (merged cells) =====
+// Markdown has no merged cells: such tables stay HTML, one line per row and no blank line
+// (a blank line would end the HTML block).
+
+const TABLE_ATTRS = ["colspan", "rowspan", "align", "valign", "width"];
+
+function attrsOf(el) {
+  return TABLE_ATTRS.filter((a) => el.hasAttribute(a)).map((a) => ` ${a}="${escapeXml(el.getAttribute(a))}"`).join("");
+}
+
+function htmlRow(tr) {
+  const cells = Array.from(tr.children).map((cell) => {
+    const tag = cell.tagName.toLowerCase();
+    return `<${tag}${attrsOf(cell)}>${Array.from(cell.childNodes).map(inlineToHtml).join("").trim()}</${tag}>`;
+  });
+  return `<tr>${cells.join("")}</tr>`;
+}
+
+function serializeHtmlTable(blockIdx) {
+  const tables = Array.from(pagesStage.querySelectorAll(`table[data-block-idx="${blockIdx}"]`));
+  if (!tables.length) return null;
+  const [first] = tables;
+  const lines = [`<table${attrsOf(first)}>`];
+  const caption = first.querySelector(":scope > caption");
+  if (caption) lines.push(`<caption>${Array.from(caption.childNodes).map(inlineToHtml).join("").trim()}</caption>`);
+  const cols = Array.from(first.querySelectorAll(":scope > colgroup > col"));
+  if (cols.length) lines.push(`<colgroup>${cols.map((c) => `<col${c.hasAttribute("span") ? ` span="${escapeXml(c.getAttribute("span"))}"` : ""}${attrsOf(c)}>`).join("")}</colgroup>`);
+  const head = Array.from(first.querySelectorAll(":scope > thead > tr"));
+  if (head.length) lines.push("<thead>", ...head.map(htmlRow), "</thead>");
+  // A table split across pages repeats its header; body rows appear once, in order.
+  const rows = tables.flatMap((t) => Array.from(t.querySelectorAll(":scope > tbody > tr, :scope > tfoot > tr"))).map(htmlRow);
+  lines.push(...(head.length ? ["<tbody>", ...rows, "</tbody>"] : rows), "</table>");
+  return lines.join("\n");
+}
+
+/** A table written as HTML in the source (it can have merged cells). */
+export const isHtmlTable = (el) => !!el && el.tagName === "TABLE" && el.dataset.blockType === "html";
+
 export function serializeBlockElement(blockEl) {
   const idx = Number(blockEl.dataset.blockIdx);
   const origRaw = state.tokens[idx] ? state.tokens[idx].raw : "";
   const trailingNl = origRaw.match(/\n*$/)[0];
   const tag = blockEl.tagName;
+
+  if (isHtmlTable(blockEl)) {
+    const body = serializeHtmlTable(idx);
+    return body !== null ? `${body}${blockTrailing(idx, body)}` : origRaw;
+  }
 
   if (tag === "TABLE") {
     const tblMd = serializeTableFromBlockIdx(idx, blockEl);
