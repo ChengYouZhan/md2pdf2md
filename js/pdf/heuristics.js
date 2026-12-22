@@ -14,6 +14,8 @@ const ORDERED_RE = /^\s*(\d{1,3})(?:[.)]\s+|、\s*)/;
 const MARKER_STRIP_RE = /^\s*(?:[•●○◦▪▫■□‣⁃∙·\-–—*+]|\d{1,3}[.)、])\s*/;
 const SENTENCE_END = /[。．.!?！？:：;；」』”"）)]$/;
 
+const PAGE_BREAK = "<!-- pagebreak -->";
+
 const round = (v, step = 0.5) => Math.round(v / step) * step;
 const median = (arr) => {
   if (!arr.length) return 0;
@@ -87,6 +89,10 @@ function buildLines(page, pageIndex, stats) {
 
   for (const line of lines) {
     line.items.sort((p, q) => p.x - q.x);
+    // A lone dash or bracket set in a fixed-pitch font inside normal text is not code.
+    if (line.items.some((i) => !i.mono)) {
+      for (const it of line.items) if (it.mono && !/[\p{L}\p{N}]/u.test(it.str)) it.mono = false;
+    }
     // Split into segments on wide gaps (table columns), and attach links.
     const segs = [];
     let cur = null;
@@ -344,6 +350,24 @@ function stripItemsPrefix(items) {
   return out;
 }
 
+/** Group images that stand side by side (sorted by page and top) into rows, left to right. */
+function imageRows(images) {
+  const beside = (a, b) =>
+    !a.whole && !b.whole && a.page === b.page &&
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.bottom - a.top, b.bottom - b.top);
+  const rows = [];
+  for (const im of images) {
+    const row = rows[rows.length - 1];
+    if (row && beside(row[0], im)) row.push(im);
+    else rows.push([im]);
+  }
+  for (const row of rows) row.sort((a, b) => a.x0 - b.x0);
+  return rows;
+}
+
+/** Slides: every page is wider than tall. */
+const isSlideDeck = (pages) => pages.length > 1 && pages.every((p) => p.width > p.height * 1.2);
+
 /** Placeholder target for an extracted image; the importer swaps in the asset path. */
 export const pdfImageRef = (id) => `pdf-image:${id}`;
 
@@ -356,6 +380,7 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
   const report = {
     mode: "heuristic",
     pages: pages.length,
+    slides: isSlideDeck(pages),
     counts: { headings: 0, paragraphs: 0, listItems: 0, tables: 0, codeBlocks: 0, links: 0 },
     dropped: stats,
     images: 0,
@@ -377,12 +402,31 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
   const pending = [...images].sort((a, b) => a.page - b.page || a.top - b.top || a.x0 - b.x0);
   report.importedImages = pending.filter((im) => !im.whole).length;
   report.pageImages = pending.filter((im) => im.whole).map((im) => im.page + 1);
+  const slides = isSlideDeck(pages);
+  const rows = imageRows(pending);
+  const rowBlock = (row) => {
+    if (row.length === 1) return singleImage(row[0]);
+    // Side by side, keeping their relative widths.
+    const span = Math.max(...row.map((im) => im.x1)) - row[0].x0;
+    const total = Math.max(span, row.reduce((n, im) => n + im.x1 - im.x0, 0));
+    const tags = row.map((im) => `<img src="${pdfImageRef(im.id)}" alt="${im.name}" width="${Math.max(1, Math.floor(((im.x1 - im.x0) / total) * 96))}%">`);
+    return `<p align="center">${tags.join(" ")}</p>`;
+  };
+  // A small image keeps its share of the page width instead of growing to its pixel size.
+  const singleImage = (im) => {
+    const pageWidth = pages[im.page].width;
+    const share = (im.x1 - im.x0) / (pageWidth * 0.85); // about the width between the margins
+    if (im.whole || !(share < 0.8)) return imageBlock(im);
+    const offset = (im.x0 + im.x1) / 2 / pageWidth - 0.5;
+    const align = Math.abs(offset) < 0.1 ? ' align="center"' : offset > 0 ? ' align="right"' : "";
+    return `<p${align}><img src="${pdfImageRef(im.id)}" alt="${im.name}" width="${Math.max(1, Math.round(share * 100))}%"></p>`;
+  };
   const imageBlock = (im) => (im.whole ? `![第 ${im.page + 1} 頁](${pdfImageRef(im.id)})` : `![${im.name}](${pdfImageRef(im.id)})`);
   const finishNotes = (md) => {
     const r = report;
     // Image notes go before the closing general note.
     const generic = r.notes.length && r.notes[r.notes.length - 1].startsWith("顏色、字型") ? r.notes.pop() : null;
-    if (r.importedImages) r.notes.push(`已匯入 ${r.importedImages} 張圖片到資源（🖼），放在原本的位置附近；排列在同一行的圖片會變成上下排列。`);
+    if (r.importedImages) r.notes.push(`已匯入 ${r.importedImages} 張圖片到資源（🖼），放在原本的位置附近；重疊的圖片會合成一張。`);
     if (r.pageImages.length) r.notes.push(`第 ${compactPages(r.pageImages)} 頁沒有文字層，已整頁轉成圖片匯入（約 150 dpi）。`);
     const skipped = extra.imageStats || {};
     const skippedParts = [];
@@ -406,7 +450,7 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
     report.scannedPages = [];
     const out = [];
     pending.forEach((im, k) => {
-      if (k && im.whole) out.push("<!-- pagebreak -->");
+      if (k && im.whole) out.push(PAGE_BREAK);
       out.push(imageBlock(im));
     });
     return finishNotes(out.join("\n\n") + "\n");
@@ -424,7 +468,9 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
     }
   }
   const sortedGaps = [...lineGaps].sort((a, b) => a - b);
-  const lineStep = sortedGaps.length ? sortedGaps[Math.floor(sortedGaps.length * 0.2)] : body * 1.5;
+  // A couple of gaps say little about the line spacing: they may be separate paragraphs.
+  const measuredStep = sortedGaps.length ? sortedGaps[Math.floor(sortedGaps.length * 0.2)] : body * 1.5;
+  const lineStep = sortedGaps.length < 4 ? Math.min(measuredStep, body * 1.8) : measuredStep;
   const leftEdge = detectLeftEdge(lines.filter((l) => Math.abs(l.size - body) < 1 && !l.mono), body);
   const bodyLines = lines.filter((l) => Math.abs(l.size - body) < 1 && !l.mono);
   const x1s = bodyLines.map((l) => l.x1).sort((a, b) => a - b);
@@ -531,14 +577,28 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
     return { md, items: items.length, consumed: rows.length };
   }
 
+  const pageBreak = () => {
+    flushAll();
+    if (blocks.length && blocks[blocks.length - 1] !== PAGE_BREAK) blocks.push(PAGE_BREAK);
+  };
+  // Slides stay on pages of their own.
+  let currentPage = 0;
+  const enterPage = (page) => {
+    if (slides && page !== currentPage) pageBreak();
+    currentPage = page;
+  };
+
   const emitImagesBefore = (l) => {
-    while (pending.length && (l === null || pending[0].page < l.page || (pending[0].page === l.page && pending[0].top < l.top))) {
+    // An image starting level with a line stands beside it: finish that text first.
+    const isAbove = (im) => l === null || im.page < l.page || (im.page === l.page && im.top < l.top - body * 0.5);
+    while (rows.length && isAbove(rows[0][0])) {
       flushAll();
-      const im = pending.shift();
+      const row = rows.shift();
+      enterPage(row[0].page);
       // A whole-page image stands for its own page.
-      if (im.whole && blocks.length) blocks.push("<!-- pagebreak -->");
-      blocks.push(imageBlock(im));
-      if (im.whole) blocks.push("<!-- pagebreak -->");
+      if (row[0].whole) pageBreak();
+      blocks.push(rowBlock(row));
+      if (row[0].whole) pageBreak();
     }
   };
 
@@ -546,6 +606,7 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
     const l = lines[i];
     const before = blocks.length;
     emitImagesBefore(l);
+    enterPage(l.page);
     // Nothing continues across an image (paragraphs, wrapped headings, lists).
     const prev = blocks.length === before ? lines[i - 1] : null;
     const samePage = prev && prev.page === l.page;
@@ -648,7 +709,7 @@ export function pagesToMarkdown(pages, images = [], extra = {}) {
   }
   flushAll();
   emitImagesBefore(null);
-  while (blocks[blocks.length - 1] === "<!-- pagebreak -->") blocks.pop();
+  while (blocks[blocks.length - 1] === PAGE_BREAK) blocks.pop();
 
   const md = blocks.join("\n\n") + "\n";
   report.counts.links = (md.match(/\]\((https?:|mailto:)/g) || []).length;

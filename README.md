@@ -31,7 +31,8 @@
 - **PDF → Markdown Import**:
   - **Lossless round trip**: PDFs exported by this tool carry the Markdown source (plus theme / watermark / header settings) as invisible text on page 1. Opening such a PDF restores the exact source. Toggle in **⚙ 設定 → PDF 內嵌原始碼**.
   - **Best-effort for any other PDF**: text is extracted with `pdf.js`, and structure is inferred from font size, weight, indentation and alignment — headings, paragraphs (re-joined across lines and pages), bullet / numbered / nested lists, blockquotes, code blocks, simple tables, bold / italic / inline code and links. Headers, footers, page numbers and rotated watermarks are removed.
-  - A report lists what was recovered, what was dropped (images, scanned pages, colors, fonts, exact layout) and what needs checking (tables, multi-column layouts).
+  - **Images** are cropped from the page and placed near their original position; images side by side stay side by side, and overlapping ones become one picture. Pages without text are imported as page images. Slide decks keep one slide per page.
+  - A report lists what was recovered, what was dropped (icons, backgrounds, colors, fonts, exact layout) and what needs checking (tables, multi-column layouts).
 - **Rich Header & Footer**:
   - Independent Left / Center / Right slots for both Header and Footer, with optional divider lines.
   - Built-in variables: `{title}`, `{date}`, `{page}`, `{pages}`, `{watermark}`.

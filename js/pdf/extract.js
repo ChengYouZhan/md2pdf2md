@@ -106,7 +106,9 @@ const near = (a, b, pad) =>
   a.x0 <= b.x1 + pad && b.x0 <= a.x1 + pad && a.top <= b.bottom + pad && b.top <= a.bottom + pad;
 
 /** Union boxes that overlap or touch (e.g. an image split into strips). */
-function mergeBoxes(boxes, pad = 3) {
+function mergeBoxes(boxes, pageWidth, pad = 3) {
+  // Scans are sometimes cut into full-width strips; anything else that overlaps is a collage.
+  const isStrip = (b) => b.strips ?? b.x1 - b.x0 > pageWidth * 0.9;
   const out = boxes.map((b) => ({ ...b }));
   let merged = true;
   while (merged) {
@@ -123,6 +125,7 @@ function mergeBoxes(boxes, pad = 3) {
             bottom: Math.max(a.bottom, b.bottom),
             pxW: Math.max(a.pxW || 0, b.pxW || 0),
             pxH: (a.pxH || 0) + (b.pxH || 0),
+            strips: isStrip(a) && isStrip(b),
           };
           out.splice(j, 1);
           merged = true;
@@ -136,6 +139,10 @@ function mergeBoxes(boxes, pad = 3) {
 
 const MIN_IMAGE_PT = 24; // smaller: icons, bullets, decorations
 const BACKGROUND_FRACTION = 0.8;
+const COVER_MAX_CHARS = 80;
+
+const isBackground = (b, width, height) => area(b) > width * height * BACKGROUND_FRACTION;
+const backgroundKey = (b) => `${b.pxW}x${b.pxH}`;
 
 /**
  * Decide which image regions to keep. Pages without a text layer become one page image.
@@ -157,6 +164,13 @@ function selectRegions(pages, stats) {
   }
   const repeatMin = Math.max(2, Math.ceil(pages.length * 0.5));
 
+  // The same background behind several text pages is a slide template.
+  const backgroundUse = new Map();
+  for (const p of pages) {
+    if (!p.hasText) continue;
+    for (const k of new Set(p.backgrounds.map(backgroundKey))) backgroundUse.set(k, (backgroundUse.get(k) || 0) + 1);
+  }
+
   for (const p of pages) {
     p.regions = [];
     p.pageImage = !p.hasText && (p.rawImageCount > 0 || p.hasDrawing);
@@ -168,8 +182,8 @@ function selectRegions(pages, stats) {
         stats.tiny++;
         continue;
       }
-      if (area(b) > p.width * p.height * BACKGROUND_FRACTION) {
-        stats.background++;
+      if (b.strips && isBackground(b, p.width, p.height)) {
+        p.backgrounds.push(b);
         continue;
       }
       if (pages.length > 1 && (bandCounts.get(keyOf(p, b)) || 0) >= repeatMin) {
@@ -177,6 +191,13 @@ function selectRegions(pages, stats) {
         continue;
       }
       p.regions.push(b);
+    }
+    // A few words over a picture used only here (a cover): the picture is the content, so keep the page.
+    const own = p.backgrounds.find((b) => (backgroundUse.get(backgroundKey(b)) || 0) <= 1);
+    if (own && !p.regions.length && p.textChars <= COVER_MAX_CHARS) {
+      p.regions.push({ x0: 0, top: 0, x1: p.width, bottom: p.height, pxW: own.pxW, pxH: own.pxH });
+    } else {
+      stats.background += p.backgrounds.length;
     }
     p.regions.sort((a, b) => a.top - b.top || a.x0 - b.x0);
   }
@@ -196,6 +217,33 @@ const PAGE_IMAGE_SCALE = 150 / 72; // 150 dpi
 const MAX_REGION_SCALE = 3;
 const MAX_CANVAS_PIXELS = 24e6;
 
+/** Horizontal stretches of text on a page, as boxes. */
+function textRuns(items) {
+  const runs = [];
+  const visible = items.filter((it) => it.str.trim() && it.size >= 2 && Math.abs(it.angle) < 3);
+  for (const it of visible.sort((a, b) => a.baseline - b.baseline || a.x - b.x)) {
+    const run = runs.find((r) => Math.abs(r.bottom - it.baseline) < it.size * 0.3 && it.x < r.x1 + it.size * 1.5 && it.x + it.w > r.x0 - it.size * 1.5);
+    if (run) {
+      run.x0 = Math.min(run.x0, it.x);
+      run.x1 = Math.max(run.x1, it.x + it.w);
+    } else {
+      runs.push({ x0: it.x, x1: it.x + it.w, top: it.baseline - it.size, bottom: it.baseline });
+    }
+  }
+  return runs;
+}
+
+/** Whether cropping the region would cut through a line of text. */
+function cutsText(region, runs) {
+  return runs.some((t) => {
+    const size = t.bottom - t.top;
+    const w = Math.min(region.x1, t.x1) - Math.max(region.x0, t.x0);
+    const h = Math.min(region.bottom, t.bottom) - Math.max(region.top, t.top);
+    if (w < size * 0.3 || h < size * 0.15) return false;
+    return t.x1 - t.x0 - w > size * 0.5 || h < size * 0.7;
+  });
+}
+
 /** Render a page once and crop its kept regions (or the whole page). */
 async function renderPageImages(pdfjs, page, p, pageNo) {
   const out = [];
@@ -210,38 +258,55 @@ async function renderPageImages(pdfjs, page, p, pageNo) {
   scale = Math.min(scale, maxScale);
 
   const vp = page.getViewport({ scale });
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(vp.width);
-  canvas.height = Math.ceil(vp.height);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({
-    canvasContext: ctx,
-    canvas,
-    viewport: vp,
-    annotationMode: pdfjs.AnnotationMode ? pdfjs.AnnotationMode.DISABLE : 0,
-  }).promise;
+  const O = pdfjs.OPS;
+  const textOps = new Set([O.showText, O.showSpacedText, O.nextLineShowText, O.nextLineSetSpacingShowText].filter((v) => v !== undefined));
+  const draw = async (withText) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(vp.width);
+    canvas.height = Math.ceil(vp.height);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({
+      canvasContext: ctx,
+      canvas,
+      viewport: vp,
+      intent: "print", // "display" waits for animation frames, which stop in a background tab
+      annotationMode: pdfjs.AnnotationMode ? pdfjs.AnnotationMode.DISABLE : 0,
+      operationsFilter: withText ? null : (i, list) => !textOps.has(list.fnArray[i]),
+    }).promise;
+    return canvas;
+  };
 
   if (p.pageImage) {
+    const canvas = await draw(true);
     out.push({ blob: await canvasToBlob(canvas), name: `pdf-page-${pageNo}`, page: pageNo - 1, whole: true, top: 0, x0: 0 });
+    canvas.width = canvas.height = 0; // release memory early
   } else {
-    let n = 0;
-    for (const r of p.regions) {
-      const sx = Math.max(0, Math.floor(r.x0 * scale));
-      const sy = Math.max(0, Math.floor(r.top * scale));
-      const sw = Math.min(canvas.width - sx, Math.ceil((r.x1 - r.x0) * scale));
-      const sh = Math.min(canvas.height - sy, Math.ceil((r.bottom - r.top) * scale));
-      if (sw < 4 || sh < 4) continue;
-      const crop = document.createElement("canvas");
-      crop.width = sw;
-      crop.height = sh;
-      crop.getContext("2d").drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-      n++;
-      out.push({ blob: await canvasToBlob(crop), name: `pdf-p${pageNo}-${n}`, page: pageNo - 1, top: r.top, bottom: r.bottom, x0: r.x0 });
+    // Text on a picture belongs to it, unless the line runs past its edge: then only half would show.
+    const runs = textRuns(p.items);
+    const groups = [
+      { withText: true, regions: p.regions.filter((r) => !cutsText(r, runs)) },
+      { withText: false, regions: p.regions.filter((r) => cutsText(r, runs)) },
+    ];
+    for (const { withText, regions } of groups) {
+      if (!regions.length) continue;
+      const canvas = await draw(withText);
+      for (const r of regions) {
+        const sx = Math.max(0, Math.floor(r.x0 * scale));
+        const sy = Math.max(0, Math.floor(r.top * scale));
+        const sw = Math.min(canvas.width - sx, Math.ceil((r.x1 - r.x0) * scale));
+        const sh = Math.min(canvas.height - sy, Math.ceil((r.bottom - r.top) * scale));
+        if (sw < 4 || sh < 4) continue;
+        const crop = document.createElement("canvas");
+        crop.width = sw;
+        crop.height = sh;
+        crop.getContext("2d").drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+        out.push({ blob: await canvasToBlob(crop), name: `pdf-p${pageNo}-${p.regions.indexOf(r) + 1}`, page: pageNo - 1, top: r.top, bottom: r.bottom, x0: r.x0, x1: r.x1 });
+      }
+      canvas.width = canvas.height = 0; // release memory early
     }
   }
-  canvas.width = canvas.height = 0; // release memory early
   return out;
 }
 
@@ -337,13 +402,15 @@ export async function extractPdf(data, onProgress = () => {}, signal = {}, decid
         });
 
       const pageRect = { x0: 0, top: 0, x1: vp.width, bottom: vp.height };
-      const boxes = mergeBoxes(
-        imageBoxes(pdfjs, ops, vp)
-          .map((b) => ({ ...b, x0: Math.max(0, b.x0), top: Math.max(0, b.top), x1: Math.min(vp.width, b.x1), bottom: Math.min(vp.height, b.bottom) }))
-          .filter((b) => near(b, pageRect, 0) && area(b) > 0)
-      );
+      const placed = imageBoxes(pdfjs, ops, vp)
+        .map((b) => ({ ...b, x0: Math.max(0, b.x0), top: Math.max(0, b.top), x1: Math.min(vp.width, b.x1), bottom: Math.min(vp.height, b.bottom) }))
+        .filter((b) => near(b, pageRect, 0) && area(b) > 0);
+      // Set backgrounds aside first: they touch every other image and would swallow them all.
+      const backgrounds = placed.filter((b) => isBackground(b, vp.width, vp.height));
+      const boxes = mergeBoxes(placed.filter((b) => !backgrounds.includes(b)), vp.width);
+      const textChars = items.reduce((n, it) => n + it.str.replace(/\s/g, "").length, 0);
 
-      pages.push({ width: vp.width, height: vp.height, items, links, rawImageCount, imageCount: rawImageCount, hasDrawing, hasText, boxes });
+      pages.push({ width: vp.width, height: vp.height, items, links, rawImageCount, imageCount: rawImageCount, hasDrawing, hasText, textChars, backgrounds, boxes });
       page.cleanup();
     }
 

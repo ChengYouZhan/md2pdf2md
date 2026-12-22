@@ -57,7 +57,8 @@ async function loadPdf(file) {
     for (const im of result.images) {
       const ext = im.blob.type === "image/jpeg" ? "jpg" : "png";
       const path = await addImageFile(new File([im.blob], `${im.name}.${ext}`, { type: im.blob.type }));
-      md = md.split(`(${pdfImageRef(im.id)})`).join(`(${path})`);
+      const ref = pdfImageRef(im.id);
+      md = md.split(`(${ref})`).join(`(${path})`).split(`"${ref}"`).join(`"${path}"`);
     }
     if (result.report.mode === "lossless") {
       const refs = referencedAssetPaths(md).size;
@@ -77,7 +78,13 @@ async function loadPdf(file) {
             syncInputsFromSettings();
             applyAll();
           }
-        : null,
+        : result.report.slides && state.settings.orient !== "landscape"
+          ? () => {
+              state.settings.orient = "landscape";
+              syncInputsFromSettings();
+              applyAll();
+            }
+          : null,
     });
   } catch (err) {
     closePdfProgress();

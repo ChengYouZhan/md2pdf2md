@@ -35,6 +35,7 @@ export function showImportReport({ fileName, report, error, onApplySettings }) {
   counts.innerHTML = "";
   notes.innerHTML = "";
   applyBtn.hidden = true;
+  applyBtn.textContent = "套用 PDF 內的版面設定";
   dlg.classList.remove("is-error", "is-lossless");
 
   if (error) {
@@ -68,6 +69,16 @@ export function showImportReport({ fileName, report, error, onApplySettings }) {
       counts.appendChild(n);
     }
     for (const note of report.notes) notes.appendChild(li(note));
+    if (onApplySettings) {
+      applyBtn.textContent = "改成橫向版面";
+      applyBtn.hidden = false;
+      applyBtn.onclick = () => {
+        onApplySettings();
+        applyBtn.hidden = true;
+        notes.appendChild(li("已改成橫向版面，可在「設定」改回直向。"));
+      };
+      notes.appendChild(li("這份 PDF 是橫向簡報，每張投影片各占一頁；改成橫向版面會比較接近原本的樣子。"));
+    }
   }
 
   if (!dlg.open) dlg.showModal();
